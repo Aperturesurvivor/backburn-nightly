@@ -1,0 +1,78 @@
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from backburn_nightly import forecast, to_geojson
+from backburn_nightly.core import Grid, models, rings_of
+
+ROOT = Path(__file__).parent.parent
+
+
+def box(x0, y0, x1, y1):
+    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]
+
+
+def wind(direction, speed=10.0):
+    h = np.arange(24)
+    return np.stack([np.full(24, speed), np.full(24, direction), np.full(24, 1.5 * speed), np.full(24, 30.0), np.full(24, 15.0), np.zeros(24), (h + 0.5) % 24]).astype("float32")
+
+
+FIRE = dict(type="Polygon", coordinates=[box(-115.03, 44.98, -114.97, 45.02)])
+
+
+def test_downwind_is_more_likely():
+    g, mask, p = forecast(FIRE, 500, weather=wind(270.0))  # wind from the west pushes the fire east
+    mid = 64
+    row = p[mid]
+    edge = np.flatnonzero(mask[mid])
+    assert row[edge[-1] + 4] > 1.5 * row[edge[0] - 4]
+
+
+def test_chance_falls_with_distance_and_grows_with_recent_growth():
+    _, mask, a = forecast(FIRE, 50, weather=wind(0.0, 2.0))
+    _, _, b = forecast(FIRE, 5000, weather=wind(0.0, 2.0))
+    e = np.flatnonzero(mask[64])[-1]
+    assert (np.diff(a[64, e + 1:]) <= 0).all()
+    assert b[mask == 0].sum() > a[mask == 0].sum()
+
+
+def test_area_and_hole():
+    hole = dict(type="Polygon", coordinates=[box(-115.03, 44.98, -114.97, 45.02), box(-115.01, 44.99, -114.99, 45.01)])
+    r = rings_of(hole)
+    g = Grid(r)
+    mask, ha = g.rasterise(r)
+    want = (0.06 * 0.04 - 0.02 * 0.02) * g.kx * g.ky / 1e4
+    assert ha == pytest.approx(want, rel=1e-6)
+    assert mask.sum() * g.cell ** 2 / 1e4 == pytest.approx(want, rel=0.08)
+    assert mask[64, 64] == 0
+
+
+def test_bad_input():
+    with pytest.raises(ValueError, match="polygon"):
+        forecast(dict(type="Point", coordinates=[0, 0]), weather=wind(0))
+    with pytest.raises(ValueError, match="longitude"):
+        forecast(dict(type="Polygon", coordinates=[box(500000, 4e6, 510000, 4.1e6)]), weather=wind(0))
+    with pytest.raises(ValueError, match="48 connected"):
+        forecast(dict(type="Polygon", coordinates=[box(10, 45, 10.1, 45.1)]))
+
+
+def test_output_is_geojson():
+    out = json.loads(json.dumps(to_geojson(*forecast(FIRE, weather=wind(90.0)))))
+    assert out["features"] and all(0.01 <= f["properties"]["chance"] <= 0.4 for f in out["features"])
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
+def test_page_gives_the_same_forecast(tmp_path):
+    cases = [dict(geo=FIRE, growth=g, hours=h, weather=wind(d).tolist()) for g, h, d in ((None, 24, 200.0), (300.0, 20, 45.0), (4000.0, 30, 310.0))]
+    want = [forecast(c["geo"], c["growth"], c["hours"], np.array(c["weather"], "float32")) for c in cases]
+    (tmp_path / "in.json").write_text(json.dumps(dict(model=models()["nightly"], cases=cases)))
+    r = subprocess.run(["node", str(ROOT / "demo/web/check.mjs"), str(tmp_path / "in.json")], capture_output=True, text=True, check=True)
+    for (g, mask, p), q in zip(want, json.loads(r.stdout)):
+        q = np.array(q).reshape(p.shape)
+        assert ((q == 1) == (mask == 1)).all()
+        assert np.quantile(np.abs(q - p), 0.99) < 1e-4  # cells with two equally near edge cells may differ
+        assert q[mask == 0].sum() == pytest.approx(p[mask == 0].sum(), rel=0.002)

@@ -1,0 +1,18 @@
+{
+ "sha256": {
+  "benchmark/data/pairs.json": "0842c977129d9193537714edf423e516859243c6076b13d9129dc344e01a1042",
+  "benchmark/data/masks.npz": "69ac364d2d6142a06b9d02f76db62a19776a43858d486e8593c9cbb1c1f41689",
+  "benchmark/data/weather.npz": "72941375331963affbbebd7d7f5304176ade7408d83a7bf530fff2d6ca54de4a",
+  "benchmark/bench.py": "c5163e875cd979196670935797f9f099d7611a8ecd9812e19e09c2251941d09a",
+  "benchmark/score.py": "21a9d0c0a3980c3a8e5deccad4f60ecbd0e244c6160128245ee5979f500d15be",
+  "src/backburn_nightly/core.py": "b3d000c8185148a1f04c22d247b617f21b137545e66c7fb4469c87afd8464228",
+  "src/backburn_nightly/models.json": "f0e574826d1ce14c464e8651fd81afc60ff5e4e3f021497d3a74f57e791fc350"
+ },
+ "thresholds": {
+  "repeat yesterday": 301,
+  "distance": 249,
+  "distance+fire": 243,
+  "nightly": 269,
+  "nightly+dryness": 272
+ }
+}

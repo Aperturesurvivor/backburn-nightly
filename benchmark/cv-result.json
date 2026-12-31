@@ -1,0 +1,219 @@
+{
+ "pairs": 950,
+ "fires": 297,
+ "methods": {
+  "repeat yesterday": {
+   "growth": 0.1895,
+   "total": 0.8362,
+   "persistence": 0.9081,
+   "ap": 0.1046,
+   "brier": 34182.9889,
+   "thr": 301.0,
+   "best_total": 0.9082
+  },
+  "distance": {
+   "growth": 0.2162,
+   "total": 0.8354,
+   "persistence": 0.9081,
+   "ap": 0.0972,
+   "brier": 31675.165,
+   "thr": 249.0,
+   "best_total": 0.9081
+  },
+  "distance+fire": {
+   "growth": 0.1843,
+   "total": 0.8618,
+   "persistence": 0.9081,
+   "ap": 0.1366,
+   "brier": 30926.837,
+   "thr": 243.0,
+   "best_total": 0.9081
+  },
+  "nightly": {
+   "growth": 0.1914,
+   "total": 0.8322,
+   "persistence": 0.9081,
+   "ap": 0.1426,
+   "brier": 30678.6624,
+   "thr": 269.0,
+   "best_total": 0.9081
+  },
+  "nightly+dryness": {
+   "growth": 0.1984,
+   "total": 0.8291,
+   "persistence": 0.9081,
+   "ap": 0.1539,
+   "brier": 30464.8116,
+   "thr": 272.0,
+   "best_total": 0.9081
+  }
+ },
+ "compare": {
+  "nightly minus distance": {
+   "growth": [
+    -0.0247,
+    -0.0482,
+    -0.0014,
+    229
+   ],
+   "total": [
+    -0.0031,
+    -0.0184,
+    0.012,
+    297
+   ],
+   "ap": [
+    0.0454,
+    0.0159,
+    0.0846
+   ]
+  },
+  "nightly minus repeat yesterday": {
+   "growth": [
+    0.0019,
+    -0.019,
+    0.0212,
+    229
+   ],
+   "total": [
+    -0.004,
+    -0.0194,
+    0.0117,
+    297
+   ],
+   "ap": [
+    0.038,
+    0.0014,
+    0.0732
+   ]
+  },
+  "nightly minus distance+fire": {
+   "growth": [
+    0.0071,
+    -0.0114,
+    0.0252,
+    229
+   ],
+   "total": [
+    -0.0295,
+    -0.0421,
+    -0.0174,
+    297
+   ],
+   "ap": [
+    0.006,
+    -0.0149,
+    0.0309
+   ]
+  },
+  "nightly+dryness minus nightly": {
+   "growth": [
+    0.0069,
+    -0.0054,
+    0.0191,
+    229
+   ],
+   "total": [
+    -0.0031,
+    -0.0093,
+    0.0029,
+    297
+   ],
+   "ap": [
+    0.0113,
+    -0.0142,
+    0.0434
+   ]
+  }
+ },
+ "reliability": {
+  "distance": [
+   {
+    "low": 0,
+    "high": 0.01,
+    "said": 0.0022,
+    "burned": 0.0019,
+    "cells": 4071873
+   },
+   {
+    "low": 0.01,
+    "high": 0.02,
+    "said": 0.0141,
+    "burned": 0.0145,
+    "cells": 282137
+   },
+   {
+    "low": 0.02,
+    "high": 0.05,
+    "said": 0.0313,
+    "burned": 0.0331,
+    "cells": 202889
+   },
+   {
+    "low": 0.05,
+    "high": 0.1,
+    "said": 0.0701,
+    "burned": 0.0673,
+    "cells": 88610
+   },
+   {
+    "low": 0.1,
+    "high": 0.2,
+    "said": 0.1399,
+    "burned": 0.149,
+    "cells": 61450
+   }
+  ],
+  "nightly": [
+   {
+    "low": 0,
+    "high": 0.01,
+    "said": 0.0014,
+    "burned": 0.0013,
+    "cells": 4126021
+   },
+   {
+    "low": 0.01,
+    "high": 0.02,
+    "said": 0.0142,
+    "burned": 0.0129,
+    "cells": 237863
+   },
+   {
+    "low": 0.02,
+    "high": 0.05,
+    "said": 0.0314,
+    "burned": 0.0357,
+    "cells": 185736
+   },
+   {
+    "low": 0.05,
+    "high": 0.1,
+    "said": 0.0695,
+    "burned": 0.077,
+    "cells": 85594
+   },
+   {
+    "low": 0.1,
+    "high": 0.2,
+    "said": 0.1381,
+    "burned": 0.1367,
+    "cells": 47894
+   },
+   {
+    "low": 0.2,
+    "high": 1,
+    "said": 0.2268,
+    "burned": 0.2433,
+    "cells": 23851
+   }
+  ]
+ },
+ "thresholds": {
+  "repeat yesterday": 301,
+  "distance": 249,
+  "distance+fire": 243,
+  "nightly": 269,
+  "nightly+dryness": 272
+ }
+}

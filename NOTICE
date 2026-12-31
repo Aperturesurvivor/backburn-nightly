@@ -1,0 +1,8 @@
+Backburn Nightly
+Copyright 2026 Josiah Wilson
+
+Fire perimeters: National Interagency Fire Center, Operational Data Archives 2022 to 2025 and Current Interagency Fire Perimeters (public data).
+Weather: NOAA HRRR model, through Open-Meteo (https://open-meteo.com, CC BY 4.0). The Open-Meteo service is free for non-commercial use.
+Dryness: gridMET, John Abatzoglou, University of Idaho (public domain).
+Map background of the browser page: USGS The National Map.
+This software comes with no warranty. It is a research tool and must not be used for evacuation decisions.

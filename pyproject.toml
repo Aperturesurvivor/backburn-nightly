@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "backburn-nightly"
+version = "0.1.0"
+description = "The chance that the ground around a US wildfire burns before the next map, from tonight's perimeter and the wind forecast"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "scipy>=1.12"]
+
+[project.optional-dependencies]
+bench = ["scikit-learn>=1.5"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+backburn-nightly = "backburn_nightly.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+backburn_nightly = ["models.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

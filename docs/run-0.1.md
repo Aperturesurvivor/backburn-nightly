@@ -1,0 +1,35 @@
+# Run record: Backburn Nightly 0.1
+
+Written 2026-12-31, before the 2025 test fires were scored. `benchmark/lock.json` holds the hashes of the data, code and model, and the thresholds.
+
+## The job
+
+A person who follows a wildfire has tonight's mapped perimeter and a weather forecast. They want to know which ground around the fire is most likely to be inside the next map, about a day later. By hand, they look at the distance to the edge, or repeat yesterday's growth.
+
+## The data
+
+Every version of every perimeter in the NIFC Operational Data Archives, 2022 to 2025. The rules were set before anyone measured growth:
+
+- The perimeter was mapped (infrared, GPS, image interpretation or mixed methods) and is at least 100 acres, in the 48 connected states.
+- It is the first version saved, from 2 hours before to 18 hours after the map time.
+- The next map is 18 to 30 hours later, the one nearest to 24 hours. Pairs stay in whether or not the fire grew.
+- At most 6 pairs for each fire, spread over its life. A pair is dropped if the next map covers less than 80% of tonight's burned area.
+
+That gives 1,197 pairs from 372 fires. The 297 fires of 2022 to 2024 are for development. The 75 fires of 2025 are the test. 2025 fires that earlier Backburn versions had used were left out.
+
+Weather in the test is the HRRR forecast that was issued about a day before each hour, from the Open-Meteo archive, so a real user could have had it. Three pairs of 2024 and 2025 have no archived forecast and use the later analysis. Weather for the training fires is the later analysis, because the forecast archive starts in 2024.
+
+## Known limits of the data
+
+- Fires that crews map every day are the larger and more active ones. For a fire that is quiet or no longer mapped, the forecast is too high.
+- A map shows what a crew saw at one moment. Some growth in the data is a better map of ground that had burned earlier.
+- 13 fires were in the archive under two spellings of one ID. They were merged before this run.
+
+## Claims and pass bars
+
+1. **Better order than distance alone.** Passes if average precision of `nightly` minus `distance` is above zero with its whole 95% interval (whole fires resampled, 2025 test).
+2. **The percentages mean what they say.** Passes if, in each band from 1% to 20% (1 to 2, 2 to 5, 5 to 10, 10 to 20), the share that burned is between half and twice the average forecast.
+3. **No claim against "no change" as a yes or no map.** Most fires barely grow in a day, so the map that repeats tonight's edge has the higher total Dice in cross-validation (0.908 and 0.832). The test reports both.
+4. The comparison with `repeat yesterday` is reported either way. It counts as better only if the whole interval is above zero.
+
+The test is scored once. The result goes in this record, good or bad.
