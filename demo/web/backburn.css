@@ -56,6 +56,10 @@
 .bb-two .own th,.bb-two .own td{font-weight:500}
 .bb-two svg{display:block;width:100%;height:auto;overflow:visible}
 .bb-two svg text{font:400 13px Barlow,Arial,sans-serif;fill:var(--ink-2)}
+.bb-sub{margin-top:48px}
+.bb-list{margin-top:14px;max-width:74ch;font-size:17px}
+.bb-list li{padding:9px 0;border-bottom:1px solid var(--line)}
+.bb-two .bb-note{margin-top:12px;max-width:56ch}
 .bb-src{margin-top:34px;font-size:14px;color:var(--ink-2);max-width:90ch}
 .bb-src a{border-bottom:1px solid currentColor;text-decoration:none}
 @media (max-width:900px){.bb-head,.bb-grid,.bb-two{grid-template-columns:minmax(0,1fr)}.bb-head{gap:18px}}

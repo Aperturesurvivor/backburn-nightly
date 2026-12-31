@@ -35,5 +35,28 @@
       <div class="bb-files"><button type="button" id="bb-save" class="bb-link">Save the forecast as GeoJSON</button><button type="button" id="bb-png" class="bb-link">Save the picture</button></div>
     </div>
   </div>
-  <!--TRACK-->
+  <section class="bb-track">
+    <h2>Tested on 75 fires it had never seen</h2>
+    <p>Backburn learned from 297 fires of 2022 to 2024. The rules, the claims and the pass bars were fixed first. Then it was scored once on 247 pairs of maps from 75 fires of 2025. You can replay every one of them above, including the bad forecasts.</p>
+    <div class="bb-two">
+      <div><h3>Do the percentages hold?</h3>
+        <table><thead><tr><th scope="col">Backburn said</th><th scope="col">Average forecast</th><th scope="col">Share that burned</th></tr></thead><tbody>
+          <tr><th scope="row">1 to 2%</th><td>1.4%</td><td>1.0%</td></tr><tr><th scope="row">2 to 5%</th><td>3.1%</td><td>2.4%</td></tr><tr><th scope="row">5 to 10%</th><td>7.0%</td><td>5.4%</td></tr><tr><th scope="row">10 to 20%</th><td>13.9%</td><td>10.1%</td></tr><tr><th scope="row">20% or more</th><td>22.9%</td><td>19.9%</td></tr>
+        </tbody></table>
+        <p class="bb-note">Close, and a little too high in every band.</p></div>
+      <div><h3>Does it find the ground that burns?</h3>
+        <table><thead><tr><th scope="col">Method</th><th scope="col">Average precision</th></tr></thead><tbody>
+          <tr class="own"><th scope="row">Backburn</th><td>0.133</td></tr><tr><th scope="row">Distance to the fire, and nothing else</th><td>0.109</td></tr><tr><th scope="row">Repeat yesterday's growth</th><td>0.092</td></tr>
+        </tbody></table>
+        <p class="bb-note">Higher is better, and 1 is perfect. Backburn is better than repeating yesterday. Its lead over plain distance is too small to be sure of with 75 fires (95% interval -0.005 to +0.064).</p></div>
+    </div>
+    <h3 class="bb-sub">What it cannot do</h3>
+    <ul class="bb-list">
+      <li>It cannot draw tomorrow's edge. Most fires barely move in a day, so if you need one line, tonight's edge is the better guess.</li>
+      <li>It does not see roads, rivers, fuel breaks, crews, slope or vegetation.</li>
+      <li>It learned from fires that crews mapped every day. For a quiet fire or an old map, it is too high.</li>
+      <li>It does not know about spot fires, or about a wind change that the forecast missed.</li>
+    </ul>
+    <p class="bb-src">Perimeters: <a href="https://data-nifc.opendata.arcgis.com/" target="_blank" rel="noopener noreferrer">National Interagency Fire Center</a>. Wind and weather: NOAA HRRR, through <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Background map: USGS. For official information about a fire, see <a href="https://inciweb.wildfire.gov/" target="_blank" rel="noopener noreferrer">InciWeb</a>.</p>
+  </section>
 </div></section>

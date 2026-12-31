@@ -82,7 +82,7 @@ function paint() {
   path(rings);
   ctx.fill("evenodd");
   ctx.globalAlpha = 1;
-  if (next) { ctx.lineJoin = "round"; for (const [s, w] of [["#fff", 8], ["#0b5cad", 4]]) { ctx.strokeStyle = s; ctx.lineWidth = w; for (const r of next) { path([r]); ctx.stroke(); } } }
+  if (next) { ctx.lineJoin = "round"; for (const [s, w] of [["#fff", 6], ["#0b5cad", 3]]) { ctx.strokeStyle = s; ctx.lineWidth = w; for (const r of next) { path([r]); ctx.stroke(); } } }
   const km = [1, 2, 5, 10, 20, 50].filter(k => k * 1000 / g.width < 0.28).pop() || 1, len = km * 1000 / g.width * W;
   const e = W / (canvas.clientWidth || W);
   ctx.fillStyle = "rgba(255,255,255,.88)"; ctx.fillRect(12 * e, W - 50 * e, len + 20 * e, 38 * e);
@@ -138,7 +138,7 @@ function update() {
     const m1 = rasterise(view.next, g).mask;
     let grown = 0, inside = 0;
     for (let i = 0; i < m1.length; i++) if (m1[i] && !mask[i]) { grown++; if (f.p[i] >= 0.01) inside++; }
-    after.textContent = grown ? `The next map, ${Math.round(view.hours)} hours later, showed about ${acres(grown * ha)} more. ${Math.round(100 * inside / grown)}% of it was inside the shaded area.` : `The next map, ${Math.round(view.hours)} hours later, showed no new area.`;
+    after.textContent = grown ? `The next map, ${Math.round(view.hours)} hours later, showed about ${acres(grown * ha)} more. The forecast expected ${acres(f.expectedHectares)}. ${Math.round(100 * inside / grown)}% of the new ground was inside the shaded area.` : `The next map, ${Math.round(view.hours)} hours later, showed no new area. The forecast expected ${acres(f.expectedHectares)}.`;
   }
 }
 
