@@ -24,7 +24,7 @@ grid, burned, chance = forecast(json.load(open("tonight.geojson")), growth_acres
 
 ## How good is it?
 
-Learned from 390 fires of 2022 to 2025. Scored once on 414 pairs of maps from 124 fires of 2026, with the claims and pass bars committed first ([run record](docs/run-0.2.md)). The forecast uses only what was public when tonight's map was saved.
+Learned from 390 fires of 2022 to 2025. Scored once on 414 pairs of maps from 124 fires of 2026, with the claims and pass bars committed first ([run record](docs/run-0.2.md)). Every map and growth number in the test has a save time before the forecast starts, and every weather run started before the map time. The exact minute when each one became public is not on record.
 
 | It said | Average forecast | Share inside the next map |
 | --- | ---: | ---: |
@@ -42,11 +42,11 @@ Learned from 390 fires of 2022 to 2025. Scored once on 414 pairs of maps from 12
 | **Backburn Nightly** | 0.168 | **0.210** | 0.845 |
 | Distance and last growth, fitted | **0.182** | 0.172 | 0.877 |
 
-- It orders the ground better than distance alone: +0.054, 95% interval +0.019 to +0.090. That was the main claim, and it passed.
+- It orders the ground better than distance alone: +0.054, 95% interval +0.019 to +0.090. That was the main claim, and it passed. Most of this lead is knowing which fires will grow. Inside a single map the lead is small: +0.014, interval +0.009 to +0.020.
 - The percentages hold within the bar that was set (half to twice). In 2026 they were a little low.
-- **A simpler rule does as well.** Distance and last growth, with no weather, has no measurable difference in average precision (interval -0.047 to +0.020). The wind terms are not proven to help.
-- It can miss. 10% of all new ground in the test was where it said under 1%, mostly when a large fire was quiet the day before. In the middle half of the pairs that grew, it expected 0.4 to 1.8 times the real new area (`benchmark/misses.py`).
-- If you need one yes or no map, tonight's edge has the best total Dice, because most fires barely move in a day.
+- **A simpler rule does as well over all fires.** Distance and last growth, with no weather, has no measurable difference in average precision (interval -0.047 to +0.020). Inside a single map Backburn is a little better (+0.014, interval +0.009 to +0.020, measured after the test).
+- It can miss. 10% of the new ground inside the test grids was where it said under 1%. In the middle half of the pairs that grew, it expected 0.4 to 1.8 times the real new area (`benchmark/describe.py`).
+- If you need one yes or no map, tonight's edge has the highest total Dice of the methods here, at the cutoffs that were locked, because most fires barely move in a day.
 
 Version 0.1 was [rejected by an independent review](docs/run-0.1.md) before release, because its test used information from after the forecast time.
 

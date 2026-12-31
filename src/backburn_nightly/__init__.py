@@ -1,4 +1,7 @@
-from .core import forecast, to_geojson
+from importlib.metadata import version
+
+from .api import forecast
+from .core import to_geojson
 
 __all__ = ["forecast", "to_geojson"]
-__version__ = "0.1.0"
+__version__ = version("backburn-nightly")

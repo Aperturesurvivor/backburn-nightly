@@ -1,7 +1,7 @@
 Backburn Nightly
 Copyright 2026 Josiah Wilson
 
-Fire perimeters: National Interagency Fire Center, Operational Data Archives 2022 to 2025, WFIGS Daily Perimeters 2026 and Current Interagency Fire Perimeters (public data). Changed: turned into 128 x 128 grids and, for the web page, simplified outlines.
-Weather: NOAA HRRR model, through Open-Meteo (https://open-meteo.com), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed: hourly values are cut to 24 hours, rounded for the web page, and turned into daily wind and dryness numbers. The free Open-Meteo service is for non-commercial use (https://open-meteo.com/en/terms).
+Fire perimeters: National Interagency Fire Center, Operational Data Archives 2022 to 2025, WFIGS Daily Perimeters 2026 and Current Interagency Fire Perimeters (published by NIFC on its open data site, with no warranty). Changed: turned into 128 x 128 grids and, for the web page, simplified outlines.
+Weather: NOAA HRRR model, through Open-Meteo (https://open-meteo.com), CC BY 4.0 (https://open-meteo.com/en/licence). Changed: hourly values are cut to 24 hours, rounded for the web page, and turned into daily wind and dryness numbers. The free Open-Meteo service is for non-commercial use (https://open-meteo.com/en/terms).
 Map background of the browser page: USGS The National Map.
 This software comes with no warranty. It is a research tool and must not be used for evacuation decisions.

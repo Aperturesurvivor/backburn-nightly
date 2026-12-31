@@ -6,7 +6,8 @@ import json
 import sys
 from pathlib import Path
 
-from .core import ACRES, forecast, to_geojson
+from .api import forecast
+from .core import ACRES, to_geojson
 
 WARN = "Research tool. Do not use it for evacuation decisions. Follow your county's alerts."
 
@@ -28,7 +29,7 @@ def main(argv=None):
         sys.exit(f"No forecast: {e}")
     out = to_geojson(g, mask, p)
     out["properties"] = {"source": f"Backburn Nightly. {WARN}", "from": mapped.isoformat(timespec="minutes"), "to": (mapped + dt.timedelta(hours=24)).isoformat(timespec="minutes"),
-                         "data": "Weather: NOAA HRRR through Open-Meteo.com (CC BY 4.0), changed into fire weather numbers."}
+                         "data": "Weather: NOAA HRRR through Open-Meteo.com (https://open-meteo.com/en/licence, CC BY 4.0), changed into fire weather numbers."}
     Path(a.out).write_text(json.dumps(out))
     ha, out = g.cell ** 2 / 1e4 * ACRES, mask == 0
     print(f"Mapped tonight           {mask.sum() * ha:12,.0f} acres")

@@ -38,7 +38,7 @@
   </div>
   <section class="bb-track">
     <h2>Tested on 124 fires it had never seen</h2>
-    <p>Backburn learned from 390 fires of 2022 to 2025. The rules, the claims and the pass bars were fixed first. Then it was scored once on 414 pairs of maps from 124 fires of 2026. It used only what was public when each map was saved. You can replay every one of them above, including the bad forecasts.</p>
+    <p>Backburn learned from 390 fires of 2022 to 2025. The rules, the claims and the pass bars were fixed first. Then it was scored once on 414 pairs of maps from 124 fires of 2026. You can replay every one of them above, including the bad forecasts.</p>
     <div class="bb-two">
       <div><h3>Do the percentages hold?</h3>
         <table><thead><tr><th scope="col">Backburn said</th><th scope="col">Average forecast</th><th scope="col">Share inside the next map</th></tr></thead><tbody>
@@ -49,7 +49,7 @@
         <table><thead><tr><th scope="col">Method</th><th scope="col">Average precision</th></tr></thead><tbody>
           <tr><th scope="row">Distance and last growth, no weather</th><td>0.182</td></tr><tr class="own"><th scope="row">Backburn</th><td>0.168</td></tr><tr><th scope="row">Repeat the last growth</th><td>0.132</td></tr><tr><th scope="row">Distance to the fire, and nothing else</th><td>0.114</td></tr>
         </tbody></table>
-        <p class="bb-note">Higher is better, and 1 is perfect. Backburn is better than distance alone (95% interval of the lead: 0.019 to 0.090). A simpler rule with distance and last growth does as well, so the wind is not proven to help.</p></div>
+        <p class="bb-note">Higher is better, and 1 is perfect. Backburn is better than distance alone (95% interval of the lead: 0.019 to 0.090). Over all fires, a simpler rule with distance and last growth does as well. Inside a single map, Backburn is a little better than both.</p></div>
     </div>
     <h3 class="bb-sub">What it cannot do</h3>
     <ul class="bb-list">
@@ -57,9 +57,9 @@
       <li>It does not see roads, rivers, fuel breaks, crews, slope or vegetation.</li>
       <li>It learned from fires that crews mapped every day. For a quiet fire or an old map, it is probably too high.</li>
       <li>It forecasts the next map. New ground on a map sometimes burned earlier and was mapped late.</li>
-      <li>It can miss a jump. In the test, 10% of all new ground was where Backburn said under 1%. This happens most when a large fire was quiet the day before.</li>
+      <li>It can miss a jump. In the test, 10% of the new ground was where Backburn said under 1%.</li>
       <li>It does not know about spot fires, or about a wind change that the forecast missed.</li>
     </ul>
-    <p class="bb-src">Perimeters: <a href="https://data-nifc.opendata.arcgis.com/" target="_blank" rel="noopener noreferrer">National Interagency Fire Center</a>. Wind and weather: NOAA HRRR, through <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>), changed into daily wind and dryness numbers. Background map: USGS. For official information about a fire, see <a href="https://inciweb.wildfire.gov/" target="_blank" rel="noopener noreferrer">InciWeb</a>.</p>
+    <p class="bb-src">Perimeters: <a href="https://data-nifc.opendata.arcgis.com/" target="_blank" rel="noopener noreferrer">National Interagency Fire Center</a>. Wind and weather: NOAA HRRR, through <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://open-meteo.com/en/licence" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>), changed into daily wind and dryness numbers. Background map: USGS. For official information about a fire, see <a href="https://inciweb.wildfire.gov/" target="_blank" rel="noopener noreferrer">InciWeb</a>.</p>
   </section>
 </div></section>

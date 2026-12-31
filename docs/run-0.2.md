@@ -81,8 +81,18 @@ Scored once on 2026-12-31, after the commit that holds the lock (`8e2d666`). `be
 4. Against `repeat yesterday`, average precision is +0.035, interval -0.016 to +0.083: no measurable difference.
 5. As a yes or no map, tonight's edge has the highest total Dice, as expected.
 
-6. Misses (`benchmark/misses.py`, written after the test, nothing fitted): 10% of all new ground was where the forecast said under 1%. In the 236 pairs that grew by 3% or more, the expected new area was 0.79 of the real one in the middle case, and 0.41 to 1.79 in the middle half.
+6. Misses (`benchmark/describe.py`, written after the test, nothing fitted): 10% of the new ground inside the grids was where the forecast said under 1%. In the 236 pairs that grew by 3% or more, the expected new area was 0.79 of the real one in the middle case, and 0.41 to 1.79 in the middle half.
 
 ## What this means
 
-The useful part is the last growth of the fire, turned into a percentage for each distance. A user who knows only the distance to the edge gets a worse order. The wind makes the picture lean, and this test cannot show that the lean helps.
+The useful part is the last growth of the fire, turned into a percentage for each distance. A user who knows only the distance to the edge gets a worse order. Inside a single map, Backburn is a little better than the rules that only use distance (+0.014, interval +0.009 to +0.020, 116 fires with growth, measured after the test).
+
+## After the independent review
+
+A second independent review on 2026-12-31 reproduced every number in this record with its own code. It asked for a smaller claim and for repairs. Version 0.2.1 has the repairs. The method, the model, the data and the scores did not change, and the lock still holds.
+
+- **"Existed then" is weaker than it sounds.** The record above says that the forecast uses only what existed when the map was saved. That rests on the save times in the NIFC layer and on the start times of the weather runs. The review found no scored pair with a later shape. It did find rows of the layer, outside the test, where a shape did not match its save time, and NIFC says that a map can take up to 15 minutes to appear. So the exact public time of each input is not proven. Two test maps were saved about 90 minutes after their last weather run started. Without those two fires the lead over distance alone is +0.058.
+- **The score mixes fires.** Average precision over all fires rewards a method that knows which fires will grow. Inside a single map the lead over distance is +0.014.
+- **Other maps can lie between the two.** The next map is the one nearest to 24 hours. At least 89 test pairs have another map between.
+- **The grid cuts some fires.** Three next maps reach past the grid, with about 8,260 hectares outside it. Those hectares are not scored.
+- **No operational model was compared.** We have no archived forecasts of the tools that fire agencies use. No neural network was compared on this test.
