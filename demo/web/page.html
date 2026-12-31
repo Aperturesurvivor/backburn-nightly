@@ -1,6 +1,6 @@
 <section class="page bb"><div class="wrap">
   <header class="bb-head"><h1>Where could the fire be tomorrow?</h1>
-    <p>Backburn takes tonight's mapped edge of a wildfire and the wind forecast. It shades the ground around it by the chance that the next map, about a day later, will show it burned.</p></header>
+    <p>Backburn takes tonight's mapped edge of a wildfire and the wind forecast. It shades the ground around it by the chance that the next map, about a day later, will show it inside the fire.</p></header>
   <p class="bb-alert"><strong>This is a research tool. Do not use it to decide whether to leave.</strong> If you are near a fire, follow your county's alerts and evacuation orders.</p>
   <noscript><p class="bb-alert">This tool needs JavaScript.</p></noscript>
   <div class="bb-grid">
@@ -8,8 +8,8 @@
       <canvas id="bb-canvas" width="1280" height="1280" role="img" aria-label="Map of the fire and the forecast"></canvas>
       <div id="bb-tip" class="bb-tip" hidden></div>
       <figcaption>
-        <div class="bb-legend"><span>Chance of burning by the next map</span><ol id="bb-scale"></ol></div>
-        <div class="bb-keys"><span><i class="k0"></i>Burned already</span><span id="bb-key1" hidden><i class="k1"></i>New ground on the next map</span></div>
+        <div class="bb-legend"><span>Chance of being inside the next map</span><ol id="bb-scale"></ol></div>
+        <div class="bb-keys"><span><i class="k0"></i>Mapped tonight</span><span id="bb-key1" hidden><i class="k1"></i>New ground on the next map</span></div>
       </figcaption>
     </figure>
     <div class="bb-side">
@@ -26,7 +26,8 @@
       </div>
       <div id="bb-own" hidden>
         <label class="bb-field"><span>Fire perimeter, as GeoJSON in longitude and latitude</span><input id="bb-file" type="file" accept=".json,.geojson,application/geo+json,application/json"></label>
-        <p class="bb-note">The file stays on your device. Only the centre of the fire goes to Open-Meteo, to get the wind.</p>
+        <label class="bb-field"><span>When was it mapped? Leave empty for now.</span><input id="bb-mapped" type="datetime-local"></label>
+        <p class="bb-note">The file stays on your device. The centre of the fire goes to Open-Meteo, for the wind, and the area around it goes to USGS, for the background map.</p>
       </div>
       <label class="bb-field" id="bb-growrow" hidden><span>Growth in the last day, in acres. Leave empty if you do not know.</span><input id="bb-growth" type="number" min="0" step="any" inputmode="decimal"></label>
       <p id="bb-status" role="status"></p>

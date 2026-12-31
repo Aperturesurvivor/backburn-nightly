@@ -15,11 +15,11 @@ def _hist(p, y):
 
 
 def pair_stats(prob, m0, m1):
-    """Per pair: histograms of the forecast in burned and unburned cells, and the summed Brier error."""
+    """Per pair: histograms of the forecast in burned and unburned cells, and the mean Brier error. `lost` counts tonight's cells that the next map leaves out."""
     out = m0 == 0
     p, y = np.clip(prob[out], 0, 1), m1[out] > 0
     a, b = _hist(p ** 0.5, y)  # square root spacing keeps detail near zero
-    return dict(pos=a, neg=b, brier=float(((p - y) ** 2).sum()), n0=int((m0 > 0).sum()))
+    return dict(pos=a, neg=b, brier=float(((p - y) ** 2).mean()), n0=int((m0 > 0).sum()), lost=int(((m0 > 0) & (m1 == 0)).sum()))
 
 
 def ap(pos, neg):
@@ -45,8 +45,9 @@ def curves(stats):
     n0 = np.array([s["n0"] for s in stats], float)[:, None]
     tp, fp, np_ = np.cumsum(P, 1), np.cumsum(N, 1), P.sum(1, keepdims=True)
     growth = 2 * tp / np.maximum(tp + fp + np_, 1e-12)
-    total = 2 * (n0 + tp) / (2 * n0 + tp + fp + np_)
-    return growth, total, (2 * n0 / (2 * n0 + np_))[:, 0], (np_ / n0)[:, 0]
+    kept = n0 - np.array([s["lost"] for s in stats], float)[:, None]  # the next map as published, with the cells that it dropped
+    total = 2 * (kept + tp) / (n0 + kept + tp + fp + np_)
+    return growth, total, (2 * kept / (n0 + kept + np_))[:, 0], (np_ / n0)[:, 0]
 
 
 def growing(stats):
@@ -73,7 +74,7 @@ def summary(stats, fires, thr=None):
     g, t, pers, _ = curves(stats)
     gr = growing(stats)
     return dict(growth=fire_mean(g[:, k], fires, gr)[1].mean(), total=fire_mean(t[:, k], fires)[1].mean(),
-                persistence=fire_mean(pers, fires)[1].mean(), ap=ap(w @ P, w @ N), brier=float(w @ B), thr=k)
+                persistence=fire_mean(pers, fires)[1].mean(), ap=ap(w @ P, w @ N), brier=float(w @ B / w.sum()), thr=k)
 
 
 def compare(a, b, fires, thr_a, thr_b, n=2000, seed=0):

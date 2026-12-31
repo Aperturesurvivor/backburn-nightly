@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "backburn-nightly"
-version = "0.1.0"
+version = "0.2.0"
 description = "The chance that the ground around a US wildfire burns before the next map, from tonight's perimeter and the wind forecast"
 readme = "README.md"
 license = "Apache-2.0"

@@ -1,0 +1,60 @@
+{
+ "2022": {
+  "rows": 9673,
+  "fires_with_maps": 367,
+  "pairs_found": 456,
+  "pairs_after_cap": 354,
+  "kept": 222,
+  "disagree": 4,
+  "outside the 48 states": 127,
+  "under 4 cells": 1
+ },
+ "2023": {
+  "rows": 8348,
+  "fires_with_maps": 234,
+  "pairs_found": 313,
+  "pairs_after_cap": 257,
+  "kept": 237,
+  "outside the 48 states": 17,
+  "disagree": 3
+ },
+ "2024": {
+  "rows": 14240,
+  "fires_with_maps": 376,
+  "pairs_found": 851,
+  "pairs_after_cap": 538,
+  "outside the 48 states": 32,
+  "kept": 491,
+  "disagree": 15
+ },
+ "2025": {
+  "rows": 14362,
+  "fires_with_maps": 372,
+  "pairs_found": 598,
+  "pairs_after_cap": 382,
+  "kept": 330,
+  "disagree": 9,
+  "outside the 48 states": 39,
+  "under 4 cells": 1,
+  "no weather": 3
+ },
+ "2026": {
+  "rows": 6071,
+  "fires_with_maps": 378,
+  "pairs_found": 645,
+  "pairs_after_cap": 422,
+  "kept": 414,
+  "disagree": 4,
+  "outside the 48 states": 4
+ },
+ "dev": {
+  "pairs": 1280,
+  "fires": 390,
+  "saved_after_map_hours_median": 7.4
+ },
+ "test": {
+  "pairs": 414,
+  "fires": 124,
+  "saved_after_map_hours_median": 6.0
+ }
+}

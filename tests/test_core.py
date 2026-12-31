@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from backburn_nightly import forecast, to_geojson
-from backburn_nightly.core import Grid, models, rings_of
+from backburn_nightly.core import Grid, models, polygons_of
 
 ROOT = Path(__file__).parent.parent
 
@@ -42,7 +42,7 @@ def test_chance_falls_with_distance_and_grows_with_recent_growth():
 
 def test_area_and_hole():
     hole = dict(type="Polygon", coordinates=[box(-115.03, 44.98, -114.97, 45.02), box(-115.01, 44.99, -114.99, 45.01)])
-    r = rings_of(hole)
+    r = polygons_of(hole)
     g = Grid(r)
     mask, ha = g.rasterise(r)
     want = (0.06 * 0.04 - 0.02 * 0.02) * g.kx * g.ky / 1e4
@@ -58,6 +58,23 @@ def test_bad_input():
         forecast(dict(type="Polygon", coordinates=[box(500000, 4e6, 510000, 4.1e6)]), weather=wind(0))
     with pytest.raises(ValueError, match="48 connected"):
         forecast(dict(type="Polygon", coordinates=[box(10, 45, 10.1, 45.1)]))
+    with pytest.raises(ValueError, match="too small"):
+        forecast(dict(type="Polygon", coordinates=[box(-115.0101, 45.0101, -115.01, 45.0102)]), weather=wind(0))
+    for damaged in ([], None, dict(type="Polygon"), dict(type="Polygon", coordinates=[[]]), dict(type="Polygon", coordinates=[[[1], [2], [3], [4]]]), dict(type="Feature")):
+        with pytest.raises(ValueError):
+            forecast(damaged, weather=wind(0))
+    for growth in (-1, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="growth"):
+            forecast(FIRE, growth, weather=wind(0))
+
+
+def test_overlapping_polygons_add_up():
+    a, b = box(-115.03, 44.98, -114.97, 45.02), box(-115.0, 44.98, -114.94, 45.02)
+    both = polygons_of(dict(type="FeatureCollection", features=[dict(type="Feature", geometry=dict(type="Polygon", coordinates=[r])) for r in (a, b)]))
+    g = Grid(both)
+    mask, ha = g.rasterise(both)
+    assert mask[64, 64] == 1
+    assert ha == pytest.approx(0.09 * 0.04 * g.kx * g.ky / 1e4, rel=0.02)
 
 
 def test_output_is_geojson():
@@ -67,8 +84,9 @@ def test_output_is_geojson():
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
 def test_page_gives_the_same_forecast(tmp_path):
-    cases = [dict(geo=FIRE, growth=g, hours=h, weather=wind(d).tolist()) for g, h, d in ((None, 24, 200.0), (300.0, 20, 45.0), (4000.0, 30, 310.0))]
-    want = [forecast(c["geo"], c["growth"], c["hours"], np.array(c["weather"], "float32")) for c in cases]
+    two = dict(type="MultiPolygon", coordinates=[[box(-115.03, 44.98, -114.97, 45.02), box(-115.02, 44.99, -115.01, 45.0)], [box(-115.0, 44.98, -114.94, 45.03)]])
+    cases = [dict(geo=x, growth=g, weather=wind(d).tolist()) for x, g, d in ((FIRE, None, 200.0), (two, 300.0, 45.0), (FIRE, 4000.0, 310.0))]
+    want = [forecast(c["geo"], c["growth"], weather=np.array(c["weather"], "float32")) for c in cases]
     (tmp_path / "in.json").write_text(json.dumps(dict(model=models()["nightly"], cases=cases)))
     r = subprocess.run(["node", str(ROOT / "demo/web/check.mjs"), str(tmp_path / "in.json")], capture_output=True, text=True, check=True)
     for (g, mask, p), q in zip(want, json.loads(r.stdout)):

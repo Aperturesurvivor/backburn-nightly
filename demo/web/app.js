@@ -1,5 +1,5 @@
 // The Backburn page. forecast.js holds the method; this file loads fires, draws the map and shows the numbers.
-import { SIZE, forecast, gridFor, rasterise, ringsOf, toLonLat, weatherSummary } from "./forecast.js";
+import { SIZE, forecast, gridFor, polygonsOf, rasterise, toLonLat, weatherSummary } from "./forecast.js";
 
 const $ = id => document.getElementById(id);
 const BASE = new URL("./data/", import.meta.url);
@@ -14,9 +14,24 @@ const dayText = (ms, lon) => new Date(ms + Math.round(lon / 15) * 3.6e6).toLocal
 
 const title = n => (n || "No name").trim().toLowerCase().replace(/(^|[ -])[a-z]/g, c => c.toUpperCase());
 
+const HOUR = 3.6e6, SOURCE = "Backburn Nightly 0.2, a research forecast. Do not use it for evacuation decisions.";
+// `job` counts requests. An answer that belongs to an older request is thrown away, so the map, the menus and the saved files always agree.
 let model, fires = [], fire, step = 0, revealed = false, now = null, view = null, job = 0;
 
 const say = t => { $("bb-status").textContent = t; };
+/** Removes the forecast on the page and cancels every request that still runs. */
+function clear(text = "") {
+  view = null;
+  now = null;
+  $("bb-facts").replaceChildren();
+  $("bb-after").hidden = $("bb-key1").hidden = $("bb-tip").hidden = true;
+  $("bb-save").disabled = $("bb-png").disabled = true;
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = css("--mist") || "#eef1f2";
+  ctx.fillRect(0, 0, W, W);
+  say(text);
+  return ++job;
+}
 
 /* map */
 const mercX = lon => (lon + 180) / 360;
@@ -60,36 +75,27 @@ function shade(p, mask) {
 }
 function paint() {
   if (!view) return;
-  const { g, f, mask, rings, next, layer } = view;
-  const ground = () => {
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = css("--mist") || "#eef1f2";
-    ctx.fillRect(0, 0, W, W);
-    if (layer) { ctx.globalAlpha = 0.72; ctx.filter = "grayscale(1)"; ctx.drawImage(layer, 0, 0); ctx.filter = "none"; }
-    ctx.globalAlpha = 1;
+  const { g, f, mask, layer } = view, sheet = () => { const c = new OffscreenCanvas(W, W); return [c, c.getContext("2d")]; };
+  const fill = (polygons, color) => {
+    const [c, x] = sheet();
+    x.fillStyle = color;
+    for (const rings of polygons) {
+      x.beginPath();
+      for (const r of rings) r.forEach(([lon, lat], i) => { const px = ((lon - g.lon) * g.kx + g.width / 2) / g.width * W, py = (g.width / 2 - (lat - g.lat) * g.ky) / g.width * W; i ? x.lineTo(px, py) : x.moveTo(px, py); });
+      x.fill("evenodd");
+    }
+    return c;
   };
-  ground();
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(view.shade ??= shade(f.p, mask), 0, 0, W, W);
-  const path = rs => { ctx.beginPath(); for (const r of rs) r.forEach(([x, y], i) => { const px = ((x - g.lon) * g.kx + g.width / 2) / g.width * W, py = (g.width / 2 - (y - g.lat) * g.ky) / g.width * W; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.closePath(); };
-  path(rings);
-  ctx.save();
-  ctx.clip("evenodd");
-  ground();
-  ctx.restore();
-  ctx.globalAlpha = 0.72;
-  ctx.fillStyle = "#14191c";
-  path(rings);
-  ctx.fill("evenodd");
+  const tonight = fill(view.polygons, "#14191c"), without = c => { const [o, x] = sheet(); x.drawImage(c, 0, 0, W, W); x.globalCompositeOperation = "destination-out"; x.drawImage(tonight, 0, 0); return o; };
   ctx.globalAlpha = 1;
-  if (next) {
-    // Ground that burned between the two maps: inside the next perimeter and outside tonight's.
-    const c = new OffscreenCanvas(W, W), x = c.getContext("2d");
-    const trace = rs => { x.beginPath(); for (const r of rs) r.forEach(([lon, lat], i) => { const px = ((lon - g.lon) * g.kx + g.width / 2) / g.width * W, py = (g.width / 2 - (lat - g.lat) * g.ky) / g.width * W; i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.closePath(); };
-    x.fillStyle = "#1261b5"; trace(next); x.fill("evenodd");
-    x.globalCompositeOperation = "destination-out"; trace(rings); x.fill("evenodd");
-    ctx.drawImage(c, 0, 0);
-  }
+  ctx.fillStyle = css("--mist") || "#eef1f2";
+  ctx.fillRect(0, 0, W, W);
+  if (layer) { ctx.globalAlpha = 0.72; ctx.filter = "grayscale(1)"; ctx.drawImage(layer, 0, 0); ctx.filter = "none"; ctx.globalAlpha = 1; }
+  ctx.drawImage(without(view.shade ??= shade(f.p, mask)), 0, 0);
+  ctx.globalAlpha = 0.72;
+  ctx.drawImage(tonight, 0, 0);
+  ctx.globalAlpha = 1;
+  if (view.next) ctx.drawImage(without(fill(view.next, "#1261b5")), 0, 0); // new ground: inside the next perimeter and outside tonight's
   const km = [1, 2, 5, 10, 20, 50].filter(k => k * 1000 / g.width < 0.28).pop() || 1, len = km * 1000 / g.width * W;
   const e = W / (canvas.clientWidth || W);
   ctx.fillStyle = "rgba(255,255,255,.88)"; ctx.fillRect(12 * e, W - 50 * e, len + 20 * e, 38 * e);
@@ -103,7 +109,7 @@ canvas.addEventListener("pointermove", e => {
   const b = canvas.getBoundingClientRect(), c = Math.floor((e.clientX - b.left) / b.width * SIZE), r = Math.floor((e.clientY - b.top) / b.height * SIZE), i = r * SIZE + c, tip = $("bb-tip");
   if (c < 0 || r < 0 || c >= SIZE || r >= SIZE) return;
   tip.hidden = false;
-  tip.textContent = view.mask[i] ? "Burned already" : view.f.p[i] < 0.01 ? "Under 1% chance" : `${Math.round(view.f.p[i] * 100)}% chance`;
+  tip.textContent = view.mask[i] ? "Inside tonight's perimeter" : view.f.p[i] < 0.01 ? "Under 1% chance" : `${Math.round(view.f.p[i] * 100)}% chance`;
   const x = e.clientX - b.left, y = e.clientY - b.top;
   tip.style.left = `${Math.min(x + 14, b.width - tip.offsetWidth - 4)}px`;
   tip.style.top = `${Math.max(4, y - 42)}px`;
@@ -120,11 +126,13 @@ async function openMeteo(lat, lon, start, hours) {
 }
 const compass = w => ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"][Math.round((Math.atan2(-w.u, -w.v) * 180 / Math.PI + 360) % 360 / 45) % 8];
 
-async function show(input) {
-  const id = ++job, { rings, next, hours, growth, weather } = input, g = gridFor(rings), { mask, hectares } = rasterise(rings, g);
-  const w = weatherSummary(weather), f = forecast(model, { mask, hectares: input.hectares ?? hectares, cell: g.cell, hours, growth, weather: w });
-  view = { ...input, g, f, mask, hectares: input.hectares ?? hectares, w, rings, next: null, layer: null };
-  view.nextRings = next;
+/** `input`: polygons, growth (hectares a day or null), weather, from (time of the map) and, for replays, exact cells and the next map. */
+async function show(input, id) {
+  const { polygons, growth, weather } = input, g = input.grid ?? gridFor(polygons), r = input.mask ? input : rasterise(polygons, g);
+  if (!r.mask.some(Boolean)) return clear("This perimeter is too small. Backburn needs a fire that fills at least one 125 m cell.");
+  const w = weatherSummary(weather), f = forecast(model, { mask: r.mask, hectares: r.hectares, cell: g.cell, growth, weather: w });
+  view = { ...input, g, f, w, mask: r.mask, hectares: r.hectares, nextPolygons: input.next, next: null, layer: null };
+  $("bb-save").disabled = $("bb-png").disabled = false;
   update();
   const layer = await background(g, id).catch(() => null);
   if (id === job && layer) { view.layer = layer; paint(); }
@@ -132,27 +140,30 @@ async function show(input) {
 function update() {
   if (!view) return;
   const { f, g, mask, w, hectares } = view, ha = g.cell * g.cell / 1e4;
-  view.next = revealed ? view.nextRings : null;
+  view.next = revealed ? view.nextPolygons : null;
   paint();
   const row = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`;
   let hot = 0, wide = 0;
   for (let i = 0; i < f.p.length; i++) if (!mask[i]) { hot += f.p[i] >= 0.1; wide += f.p[i] >= 0.01; }
-  $("bb-facts").innerHTML = row("Burned area tonight", acres(hectares)) + row("Growth over the last day", view.growth == null ? "not known" : acres(view.growth)) + row("Average daytime wind", `${Math.round(w.wind * 2.237)} mph from the ${compass(w)}`) + row("Strongest gust", `${Math.round(w.gustMax * 2.237)} mph`) + row("Driest air", `${Math.round(w.rhMin)}% humidity`) + row("Expected new area", acres(f.expectedHectares)) + row("Shaded area, 1% chance or more", acres(wide * ha)) + row("Area with a 10% chance or more", acres(hot * ha));
+  $("bb-facts").innerHTML = row("Mapped area tonight", acres(hectares)) + row("Growth over the last day", view.growth == null ? "not known" : acres(view.growth)) + row("Average daytime wind", `${Math.round(w.wind * 2.237)} mph from the ${compass(w)}`) + row("Strongest gust", `${Math.round(w.gustMax * 2.237)} mph`) + row("Driest air", `${Math.round(w.rhMin)}% humidity`) + row("Expected new mapped area", acres(f.expectedHectares)) + row("Shaded area, 1% chance or more", acres(wide * ha)) + row("Area with a 10% chance or more", acres(hot * ha));
   $("bb-key1").hidden = !view.next;
   const after = $("bb-after");
   after.hidden = !view.next;
   if (view.next) {
-    const m1 = rasterise(view.next, g).mask;
+    const m1 = view.nextMask;
     let grown = 0, inside = 0;
     for (let i = 0; i < m1.length; i++) if (m1[i] && !mask[i]) { grown++; if (f.p[i] >= 0.01) inside++; }
-    after.textContent = grown ? `The next map, ${Math.round(view.hours)} hours later, showed about ${acres(grown * ha)} more. The forecast expected ${acres(f.expectedHectares)}. ${Math.round(100 * inside / grown)}% of the new ground was inside the shaded area.` : `The next map, ${Math.round(view.hours)} hours later, showed no new area. The forecast expected ${acres(f.expectedHectares)}.`;
+    after.textContent = grown ? `The next map, ${Math.round(view.hours)} hours later, showed about ${acres(grown * ha)} more. The forecast expected ${acres(f.expectedHectares)}. ${Math.round(100 * inside / grown)}% of that ground was inside the shaded area.` : `The next map, ${Math.round(view.hours)} hours later, showed no new area. The forecast expected ${acres(f.expectedHectares)}.`;
   }
 }
 
 /* 2025 fires */
 const unpack = r => { let x = 0, y = 0; const o = []; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; o.push([x / 1e4, y / 1e4]); } return o; };
+const cells = s => { const b = atob(s), m = new Uint8Array(SIZE * SIZE); for (let i = 0; i < m.length; i++) m[i] = b.charCodeAt(i >> 3) >> (7 - (i & 7)) & 1; return m; };
 async function openFire(i) {
-  fire = await getJson(new URL(`fires/${fires[i].id}.json`, BASE));
+  const id = clear("Loading the fire"), data = await getJson(new URL(`fires/${fires[i].id}.json`, BASE));
+  if (id !== job) return;
+  fire = data;
   step = 0;
   revealed = false;
   openStep();
@@ -161,41 +172,47 @@ function openStep() {
   const p = fire.maps[step];
   $("bb-prev").disabled = step === 0;
   $("bb-next").disabled = step === fire.maps.length - 1;
-  $("bb-when").innerHTML = `Map of ${dayText(p.t0, p.lon)}<br>${step + 1} of ${fire.maps.length}`;
+  $("bb-when").innerHTML = `Mapped ${dayText(p.t0, p.lon)}<br>${step + 1} of ${fire.maps.length}`;
   $("bb-reveal").setAttribute("aria-pressed", revealed);
   $("bb-reveal").textContent = revealed ? "Hide what happened" : "Show what happened";
-  say("");
-  show({ name: fire.name, rings: p.now.map(unpack), next: p.next.map(unpack), hours: p.hours, growth: p.growth, hectares: p.hectares, weather: p.weather });
+  const id = clear(), kx = 6371008.8 * Math.PI / 180 * Math.cos(p.lat * Math.PI / 180), ky = 6371008.8 * Math.PI / 180;
+  const poly = a => a.map(q => q.map(unpack));
+  show({ name: fire.name, grid: { lat: p.lat, lon: p.lon, kx, ky, width: p.cell * SIZE, cell: p.cell }, mask: cells(p.cells), nextMask: cells(p.nextCells), hectares: p.hectares, polygons: poly(p.now), next: poly(p.next), hours: p.hours, from: p.t0, growth: p.growth, weather: p.weather }, id);
 }
-$("bb-fire").onchange = e => openFire(+e.target.value).catch(() => say("The fire did not load. Try again."));
+$("bb-fire").onchange = e => openFire(+e.target.value).catch(() => clear("The fire did not load. Try again."));
 $("bb-prev").onclick = () => { step--; openStep(); };
 $("bb-next").onclick = () => { step++; openStep(); };
 $("bb-reveal").onclick = () => { revealed = !revealed; $("bb-reveal").setAttribute("aria-pressed", revealed); $("bb-reveal").textContent = revealed ? "Hide what happened" : "Show what happened"; update(); };
 
 /* fires burning now, and your own file */
 const grown = () => { const v = $("bb-growth").value; return v === "" ? null : +v / ACRES; };
-async function showNow(name, rings, note) {
-  if (!rings.length) return say("There is no polygon in this file.");
-  if (rings.some(r => r.some(([x, y]) => Math.abs(x) > 180 || Math.abs(y) > 90))) return say("The file must use longitude and latitude (WGS 84).");
-  const g = gridFor(rings);
+/** Forecast for a fire of today. `mapped` is the time of the map. An older map is treated as if it were made now, with a warning in `note`. */
+async function showNow(name, polygons, mapped, note = "") {
+  const id = clear();
+  if (!polygons.length) return say("There is no polygon in this file.");
+  if (polygons.flat(2).some(([x, y]) => Math.abs(x) > 180 || Math.abs(y) > 90)) return say("The file must use longitude and latitude (WGS 84).");
+  const g = gridFor(polygons), growth = grown();
   if (g.lat < 24 || g.lat > 50 || g.lon < -125 || g.lon > -66) return say("Backburn works only in the 48 connected US states, because its wind forecast stops there.");
+  now = { name, polygons, mapped, note };
+  if (growth !== null && !(growth >= 0 && growth < Infinity)) return say("The growth must be zero or more acres.");
   say("Getting the wind forecast");
-  now = { name, rings, note };
-  try {
-    const weather = await openMeteo(g.lat, g.lon, Date.now(), 24);
-    if (now.rings !== rings) return;
-    say(note || "");
-    await show({ name, rings, hours: 24, growth: grown(), weather });
-  } catch { say("The wind forecast did not load. Try again in a minute."); }
+  const age = (Date.now() - mapped) / HOUR, from = age >= 0 && age < 24 ? mapped : Date.now();
+  let weather;
+  try { weather = await openMeteo(g.lat, g.lon, from, 24); } catch { if (id === job) say("The wind forecast did not load. Try again in a minute."); return; }
+  if (id !== job) return;
+  if (weather.speed.filter(Number.isFinite).length < 22) return say("The wind forecast does not cover this time.");
+  say(`${note} The forecast covers the 24 hours to ${dayText(from + 24 * HOUR, g.lon)}, local sun time.`.trim());
+  await show({ name, polygons, from, hours: 24, growth, weather }, id);
 }
 let current;
 async function loadLive() {
-  const sel = $("bb-now");
+  const sel = $("bb-now"), id = clear();
   if (!current) {
     say("Loading the current fires");
     const q = new URLSearchParams({ where: "attr_IncidentTypeCategory='WF' OR attr_IncidentTypeCategory IS NULL", outFields: "poly_IncidentName,poly_GISAcres,poly_PolygonDateTime,poly_DateCurrent,attr_POOState,attr_PercentContained", orderByFields: "poly_DateCurrent DESC", outSR: 4326, geometryPrecision: 5, maxAllowableOffset: 0.0003, resultRecordCount: 200, f: "geojson" });
     const j = await getJson(`${NIFC}?${q}`);
     if (!j.features) throw new Error("no fires");
+    if (id !== job) return;
     current = j.features.filter(f => f.geometry && (f.properties.attr_POOState || "").slice(3) !== "AK" && f.properties.attr_POOState !== "US-HI");
     sel.replaceChildren(...current.map((f, i) => new Option(`${title(f.properties.poly_IncidentName)}, ${(f.properties.attr_POOState || "").slice(3)}: ${Math.round(f.properties.poly_GISAcres || 0).toLocaleString("en-US")} acres`, i)));
   }
@@ -203,23 +220,41 @@ async function loadLive() {
   openLive();
 }
 function openLive() {
-  const f = current[+$("bb-now").value], t = f.properties.poly_PolygonDateTime || f.properties.poly_DateCurrent, days = (Date.now() - t) / 8.64e7, c = f.properties.attr_PercentContained;
-  const old = days > 2 ? `This map is ${Math.round(days)} days old${c === 100 ? " and the fire is reported as fully contained" : ""}. Backburn learned from fires that crews mapped every day, so its forecast is too high for a fire like this.` : `Mapped ${Math.max(1, Math.round(days * 24))} hours ago.`;
-  showNow(f.properties.poly_IncidentName, ringsOf(f.geometry), old);
+  const f = current[+$("bb-now").value], t = f.properties.poly_PolygonDateTime || f.properties.poly_DateCurrent, hours = (Date.now() - t) / HOUR, c = f.properties.attr_PercentContained;
+  const note = hours >= 24 ? `This map is ${Math.round(hours / 24) === 1 ? "1 day" : `${Math.round(hours / 24)} days`} old${c === 100 ? " and the fire is reported as fully contained" : ""}. Backburn was tested on fresh maps of fires that crews map every day, so its forecast is probably too high here.` : `Mapped ${Math.max(1, Math.round(hours))} hours ago.`;
+  showNow(f.properties.poly_IncidentName, polygonsOf(f.geometry), t, note);
 }
-$("bb-now").onchange = openLive;
-$("bb-growth").onchange = () => { if (now && view) showNow(now.name, now.rings, now.note); };
-$("bb-file").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { await showNow(f.name.replace(/\.[^.]*$/, ""), ringsOf(JSON.parse(await f.text()))); } catch { say("This file is not GeoJSON."); } };
+$("bb-now").onchange = () => { $("bb-growth").value = ""; openLive(); };
+const own = () => { const v = $("bb-mapped").value; return v ? Date.parse(v) : Date.now(); };
+const again = () => { if (now) showNow(now.name, now.polygons, now.mapped, now.note); };
+$("bb-growth").onchange = again;
+$("bb-mapped").onchange = () => { if (file) openOwn(); };
+let file = null;
+function openOwn() {
+  const t = own(), age = (Date.now() - t) / HOUR;
+  if (!(age > -0.1 && age < 24)) return clear("The map time must be in the last 24 hours.");
+  return showNow(file.name, file.polygons, t);
+}
+$("bb-file").onchange = async e => {
+  const f = e.target.files[0], id = clear();
+  file = null;
+  $("bb-growth").value = "";
+  if (!f) return;
+  try { const polygons = polygonsOf(JSON.parse(await f.text())); if (id !== job) return; file = { name: f.name.replace(/\.[^.]*$/, ""), polygons }; } catch (err) { if (id === job) say(err instanceof SyntaxError ? "This file is not GeoJSON." : err.message); return; }
+  openOwn();
+};
 
 document.querySelectorAll("[name=bb-src]").forEach(r => { r.onchange = () => {
   const v = r.value;
   for (const k of ["replay", "live", "own"]) $(`bb-${k}`).hidden = k !== v;
   $("bb-growrow").hidden = v === "replay";
   revealed = false;
-  say("");
+  file = null;
+  $("bb-growth").value = $("bb-file").value = "";
+  clear();
   if (v === "replay") openStep();
   if (v === "live") loadLive().catch(() => say("The national fire map did not load. Try again in a minute."));
-  if (v === "own") { say("Choose a file to start."); }
+  if (v === "own") say("Choose a file to start.");
 }; });
 
 /* files */
@@ -227,10 +262,20 @@ function save(blob, ext) { const a = document.createElement("a"); a.href = URL.c
 $("bb-save").onclick = () => {
   if (!view) return;
   const { f, g, mask } = view, features = [];
-  for (let i = 0; i < f.p.length; i++) if (!mask[i] && f.p[i] >= 0.02) { const c = i % SIZE, r = Math.floor(i / SIZE), q = [[c, r + 1], [c + 1, r + 1], [c + 1, r], [c, r], [c, r + 1]].map(p => toLonLat(g, p).map(v => +v.toFixed(5))); features.push({ type: "Feature", properties: { chance: +f.p[i].toFixed(3) }, geometry: { type: "Polygon", coordinates: [q] } }); }
-  save(new Blob([JSON.stringify({ type: "FeatureCollection", properties: { source: "Backburn Nightly 0.1, research forecast. Do not use it for evacuation decisions.", fire: view.name, hours: view.hours }, features })], { type: "application/geo+json" }), "geojson");
+  for (let i = 0; i < f.p.length; i++) if (!mask[i] && f.p[i] >= 0.01) { const c = i % SIZE, r = Math.floor(i / SIZE), q = [[c, r + 1], [c + 1, r + 1], [c + 1, r], [c, r], [c, r + 1]].map(p => toLonLat(g, p).map(v => +v.toFixed(5))); features.push({ type: "Feature", properties: { chance: +f.p[i].toFixed(3) }, geometry: { type: "Polygon", coordinates: [q] } }); }
+  save(new Blob([JSON.stringify({ type: "FeatureCollection", properties: { source: SOURCE, fire: view.name, from: new Date(view.from).toISOString(), to: new Date(view.from + 24 * HOUR).toISOString(), data: "Weather: NOAA HRRR through Open-Meteo.com (CC BY 4.0), changed into fire weather numbers. Perimeter: NIFC, or your own file." }, features })], { type: "application/geo+json" }), "geojson");
 };
-$("bb-png").onclick = () => view && canvas.toBlob(b => save(b, "png"));
+$("bb-png").onclick = () => {
+  if (!view) return;
+  const c = document.createElement("canvas"), foot = 104, x = c.getContext("2d");
+  c.width = W; c.height = W + foot;
+  x.fillStyle = "#fff"; x.fillRect(0, 0, W, W + foot);
+  x.drawImage(canvas, 0, 0);
+  x.fillStyle = "#14191c"; x.font = "500 26px Barlow, Arial, sans-serif";
+  x.fillText(`${view.name || "Fire"}: chance of being inside the next map, ${dayText(view.from, view.g.lon)} to ${dayText(view.from + 24 * HOUR, view.g.lon)}, ${new Date(view.from).getUTCFullYear()}`, 20, W + 40, W - 40);
+  x.font = "400 22px Barlow, Arial, sans-serif"; x.fillText(`${SOURCE} Weather: NOAA HRRR, Open-Meteo.com. Map: USGS. Perimeter: NIFC.`, 20, W + 78, W - 40);
+  c.toBlob(b => save(b, "png"));
+};
 
 (async () => {
   say("Loading");

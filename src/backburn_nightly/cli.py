@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import sys
 from pathlib import Path
@@ -14,20 +15,23 @@ def main(argv=None):
     a = argparse.ArgumentParser(prog="backburn-nightly", description="Where could a wildfire be on the next map, about a day from now? " + WARN)
     a.add_argument("perimeter", help="tonight's fire perimeter: a GeoJSON file in longitude and latitude")
     a.add_argument("--growth", type=float, metavar="ACRES", help="how many acres the fire grew over the last day, if you know it")
-    a.add_argument("--hours", type=int, default=24, help="hours to the next map, 18 to 30 (default 24)")
+    a.add_argument("--mapped", metavar="TIME", help="when the perimeter was mapped, such as 2026-08-01T21:30-07:00, in the last 24 hours (default: now)")
     a.add_argument("--out", default="backburn-forecast.geojson", help="output file (default %(default)s)")
     a = a.parse_args(argv)
-    if not 18 <= a.hours <= 30:
-        sys.exit("--hours must be from 18 to 30. Backburn was not tested outside that range.")
-    if a.growth is not None and a.growth < 0:
-        sys.exit("--growth cannot be negative.")
     try:
-        g, mask, p = forecast(json.loads(Path(a.perimeter).read_text()), a.growth, a.hours)
+        now = dt.datetime.now(dt.timezone.utc)
+        mapped = dt.datetime.fromisoformat(a.mapped).astimezone(dt.timezone.utc) if a.mapped else now
+        if not dt.timedelta(0) <= now - mapped < dt.timedelta(hours=24):
+            raise ValueError("--mapped must be in the last 24 hours. Backburn was not tested on older maps.")
+        g, mask, p = forecast(json.loads(Path(a.perimeter).read_text()), a.growth, mapped)
     except (ValueError, RuntimeError, OSError) as e:
         sys.exit(f"No forecast: {e}")
-    Path(a.out).write_text(json.dumps(to_geojson(g, mask, p)))
+    out = to_geojson(g, mask, p)
+    out["properties"] = {"source": f"Backburn Nightly. {WARN}", "from": mapped.isoformat(timespec="minutes"), "to": (mapped + dt.timedelta(hours=24)).isoformat(timespec="minutes"),
+                         "data": "Weather: NOAA HRRR through Open-Meteo.com (CC BY 4.0), changed into fire weather numbers."}
+    Path(a.out).write_text(json.dumps(out))
     ha, out = g.cell ** 2 / 1e4 * ACRES, mask == 0
-    print(f"Burned tonight           {mask.sum() * ha:12,.0f} acres")
+    print(f"Mapped tonight           {mask.sum() * ha:12,.0f} acres")
     print(f"Expected new area        {p[out].sum() * ha:12,.0f} acres")
     for t in (0.01, 0.05, 0.1, 0.2):
         print(f"Chance of {t:4.0%} or more   {(p[out] >= t).sum() * ha:12,.0f} acres")

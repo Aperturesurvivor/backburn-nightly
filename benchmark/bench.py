@@ -1,9 +1,9 @@
-"""The Backburn Nightly benchmark: 1,197 pairs of mapped perimeters from 372 US wildfires, 2022 to 2025.
+"""The Backburn Nightly benchmark: pairs of mapped wildfire perimeters about a day apart, 2022 to 2026.
 
-python benchmark/bench.py cv       5-fold cross-validation on the development fires (2022 to 2024)
+python benchmark/bench.py cv       5-fold cross-validation on the development fires (2022 to 2025)
 python benchmark/bench.py fit      fit every model on all development fires, write src/backburn_nightly/models.json
-python benchmark/bench.py lock     write the hashes, thresholds and claims before the test
-python benchmark/bench.py test     score the 2025 test fires (compares with the first result if there is one)
+python benchmark/bench.py lock     write the hashes and thresholds before the test
+python benchmark/bench.py test     score the 2026 test fires (compares with the first result if there is one)
 python benchmark/bench.py table    print the headline table from the saved result
 """
 from __future__ import annotations
@@ -24,30 +24,27 @@ DATA, MODELS, LOCK, RESULT, CV = HERE / "data", ROOT / "src/backburn_nightly/mod
 REPEAT = "repeat yesterday"
 NAMES = [REPEAT, *TERMS]
 BANDS = [0, .01, .02, .05, .1, .2, 1.0001]
-PAIRS = [("nightly", "distance"), ("nightly", REPEAT), ("nightly", "distance+fire"), ("nightly+dryness", "nightly"), ("nightly", "nightly, later weather")]
+PAIRS = [("nightly", "distance"), ("nightly", REPEAT), ("nightly", "distance+growth"), ("nightly", "distance+fire")]
 
 
-def load(split):
+def load(split, disagree=False):
+    """Pairs, tonight's cells, the next map's cells and the weather. `disagree` picks the pairs whose two maps contradict each other."""
     P = json.loads((DATA / "pairs.json").read_text())
-    k = [i for i, p in enumerate(P) if p["split"] == split]
-    z, w = np.load(DATA / "masks.npz"), np.load(DATA / "weather.npz")
+    k = [i for i, p in enumerate(P) if p["split"] == split and p["disagree"] == disagree]
+    z = np.load(DATA / "masks.npz")
     m0, m1 = (np.unpackbits(z[n][k], axis=-1) for n in ("tonight", "next"))
-    return [P[i] for i in k], m0, m1, {n: w[n][k] for n in w.files}
+    return [P[i] for i in k], m0, m1, np.load(DATA / "weather.npz")["hourly"][k]
 
 
-def features(p, mask, W, i, forecast=True):
-    """The weather is the archived forecast where there is one (2024 and later). Otherwise it is the later HRRR analysis."""
-    kind = "fcst" if forecast and W["fcst_hours"][i] else "hind"
-    w = W[kind][i][:, :W[kind + "_hours"][i]]
-    dry = [np.nan if x is None else x for x in p["dryness"]]
-    return cell_features(mask, p["cell_m"], p["area0_ha"], p["hours"], p["growth_ha_day"], w, dry)
+def features(p, mask, w):
+    return cell_features(mask, p["cell_m"], p["area_ha"], p["growth_ha_day"], w)
 
 
 def sample(X, y, rng, k=1500):
     """All burned cells and k others, with weights that restore the true mix."""
     pos, neg = np.flatnonzero(y), np.flatnonzero(~y)
     pp = rng.choice(pos, k, False) if len(pos) > k else pos
-    near = neg[np.argsort(X[neg, 0])[:4 * k]]
+    near = neg[np.argsort(X[neg, 0], kind="stable")[:4 * k]]
     a = rng.choice(near, min(k, len(near)), False)
     far = np.setdiff1d(neg, near, assume_unique=True)
     b = rng.choice(far, min(k // 4, len(far)), False) if len(far) else far
@@ -56,28 +53,28 @@ def sample(X, y, rng, k=1500):
     return X[i], y[i], w
 
 
-def fit_one(S, pw, k):
+def fit_one(S, pw, name):
     from sklearn.linear_model import LogisticRegression
 
     from backburn_nightly.core import terms
-    B, y = terms(np.concatenate([s[0] for s in S]), k), np.concatenate([s[1] for s in S])
+    B, y = terms(np.concatenate([s[0] for s in S]), TERMS[name]), np.concatenate([s[1] for s in S])
     w = np.concatenate([s[2] * q for s, q in zip(S, pw)])
     mu, sd = B.mean(0), B.std(0) + 1e-6
-    m = LogisticRegression(C=1e-3 * len(y), max_iter=400).fit((B - mu) / sd, y, sample_weight=w / w.sum())
+    m = LogisticRegression(C=1e-3 * len(y), max_iter=2000, tol=1e-7).fit((B - mu) / sd, y, sample_weight=w / w.sum())
     coef = m.coef_[0] / sd
-    return dict(terms=k, coef=[float(c) for c in coef], intercept=float(m.intercept_[0] - (coef * mu).sum()))
+    return dict(coef=[float(c) for c in coef], intercept=float(m.intercept_[0] - (coef * mu).sum()))
 
 
 def fit_all(S, pw, P):
-    adv = [p["growth_ha_day"] * 1e4 / (4 * np.sqrt(p["area0_ha"] * 1e4)) for p in P if p["growth_ha_day"] is not None]
-    return {**{n: fit_one(S, pw, k) for n, k in TERMS.items()}, REPEAT: dict(metres_a_day=float(np.median(adv)))}
+    adv = [p["growth_ha_day"] * 1e4 / (4 * np.sqrt(p["area_ha"] * 1e4)) for p in P if p["growth_ha_day"] is not None]
+    return {**{n: fit_one(S, pw, n) for n in TERMS}, REPEAT: dict(metres_a_day=float(np.median(adv)))}
 
 
 def grid(model, name, mask, X, p):
     if name != REPEAT:
-        return full_grid(model[name], mask, X)
-    adv = X[0, 4]  # no fitted part, except the median rate for fires whose last growth is not known
-    adv = adv if np.isfinite(adv) else model[REPEAT]["metres_a_day"] * p["hours"] / 24
+        return full_grid(name, model[name], mask, X)
+    adv = X[0, 2]  # no fitted part, except the median rate for fires whose last growth is not known
+    adv = adv if np.isfinite(adv) else model[REPEAT]["metres_a_day"]
     q = np.ones(mask.shape, "float32")
     q[mask == 0] = np.exp(-X[:, 0] / max(adv, 30))
     return q
@@ -88,21 +85,25 @@ def by_fire(P):
     return f, np.array([1 / (f == x).sum() for x in f])
 
 
-def reliability(stats, fires):
-    w, _, _ = weights(fires)
+def reliability(stats, fires, n=1000):
+    """For each band: the average forecast, the share that burned, and a 95% interval of that share from resampling whole fires."""
+    w, i, m = weights(fires)
     pos, neg, _ = stack(stats)
-    pos, neg, edge = (w @ pos)[::-1], (w @ neg)[::-1], ((np.arange(BINS) + 0.5) / BINS) ** 2
-    out = []
+    pos, neg, edge = (w[:, None] * pos)[:, ::-1], (w[:, None] * neg)[:, ::-1], ((np.arange(BINS) + 0.5) / BINS) ** 2
+    draws, out = np.random.default_rng(0).multinomial(m, np.full(m, 1 / m), n), []
     for a, b in zip(BANDS, BANDS[1:]):
         k = (edge >= a) & (edge < b)
-        n = pos[k].sum() + neg[k].sum()
-        if n:
-            out.append(dict(low=a, high=min(b, 1), said=round(float(((pos + neg)[k] * edge[k]).sum() / n), 4), burned=round(float(pos[k].sum() / n), 4), cells=round(float(n))))
+        f, u = np.bincount(i, pos[:, k].sum(1), m), np.bincount(i, neg[:, k].sum(1), m)
+        total = f.sum() + u.sum()
+        if total:
+            bs = draws @ f / np.maximum(draws @ (f + u), 1e-9)
+            out.append(dict(low=a, high=min(b, 1), said=round(float(((pos + neg)[:, k].sum(0) * edge[k]).sum() / total), 4), burned=round(float(f.sum() / total), 4),
+                            interval=[round(float(v), 4) for v in np.percentile(bs, [2.5, 97.5])], cells=round(float(total))))
     return out
 
 
 def report(st, fires, thr, pairs):
-    out = dict(pairs=len(fires), fires=len(set(fires)), methods={}, compare={}, reliability={n: reliability(st[n], fires) for n in ("distance", "nightly")})
+    out = dict(pairs=len(fires), fires=len(set(fires)), methods={}, compare={}, reliability={n: reliability(st[n], fires) for n in ("distance", "distance+growth", "nightly")})
     for n, s in st.items():
         out["methods"][n] = {k: round(float(v), 4) for k, v in summary(s, fires, thr[n]).items()} | {"best_total": round(float(fire_mean(curves(s)[1], fires)[1].mean(0).max()), 4)}
     for a, b in pairs:
@@ -121,26 +122,37 @@ def show(r):
     print("\nnightly, chance said and share that burned: " + ", ".join(f"{b['said']:.1%} {b['burned']:.1%}" for b in r["reliability"]["nightly"]))
 
 
-def training_cells(P, m0, m1, W):
-    rng = np.random.default_rng(0)
-    return [sample(features(p, a, W, i, forecast=False), b[a == 0] > 0, rng) for i, (p, a, b) in enumerate(zip(P, m0, m1))]
+def training_cells(P, m0, m1, W, seed=0):
+    rng = np.random.default_rng(seed)
+    return [sample(features(p, a, w), b[a == 0] > 0, rng) for p, a, b, w in zip(P, m0, m1, W)]
+
+
+def score(M, P, m0, m1, W, names=NAMES):
+    """M gives the fitted models for a pair."""
+    st = {n: [] for n in names}
+    for p, a, b, w in zip(P, m0, m1, W):
+        X = features(p, a, w)
+        for n in names:
+            st[n].append(pair_stats(grid(M(p), n, a, X, p), a, b))
+    return st
 
 
 def cv():
     P, m0, m1, W = load("dev")
     fires, pw = by_fire(P)
-    S, fold = training_cells(P, m0, m1, W), np.array([p["fold"] for p in P])
-    pick = lambda k: np.flatnonzero(fold != k)
-    M = [fit_all([S[i] for i in pick(k)], pw[pick(k)], [P[i] for i in pick(k)]) for k in range(5)]
-    st = {n: [] for n in NAMES}
-    for i, p in enumerate(P):
-        X = features(p, m0[i], W, i, forecast=False)
-        for n in NAMES:
-            st[n].append(pair_stats(grid(M[p["fold"]], n, m0[i], X, p), m0[i], m1[i]))
-    thr = {n: summary(st[n], fires)["thr"] for n in NAMES}
-    r = report(st, fires, thr, PAIRS[:-1]) | {"thresholds": thr}
-    CV.write_text(json.dumps(r, indent=1) + "\n")
+    fold, seeds = np.array([p["fold"] for p in P]), {}
+    for seed in range(3):
+        S = training_cells(P, m0, m1, W, seed)
+        pick = lambda k: np.flatnonzero(fold != k)
+        M = [fit_all([S[i] for i in pick(k)], pw[pick(k)], [P[i] for i in pick(k)]) for k in range(5)]
+        st = score(lambda p: M[p["fold"]], P, m0, m1, W)
+        seeds[seed] = {n: round(float(summary(st[n], fires)["ap"]), 4) for n in NAMES}
+        if seed == 0:
+            thr = {n: summary(st[n], fires)["thr"] for n in NAMES}
+            r = report(st, fires, thr, PAIRS) | {"thresholds": thr}
+    CV.write_text(json.dumps(r | {"ap_by_sampling_seed": seeds}, indent=1) + "\n")
     show(r)
+    print("AP by sampling seed:", seeds)
 
 
 def fit():
@@ -154,7 +166,7 @@ def sha(f):
 
 def lock():
     assert not RESULT.exists(), "the test was scored already"
-    files = ["benchmark/data/pairs.json", "benchmark/data/masks.npz", "benchmark/data/weather.npz", "benchmark/bench.py", "benchmark/score.py", "src/backburn_nightly/core.py", "src/backburn_nightly/models.json"]
+    files = ["benchmark/data/pairs.json", "benchmark/data/masks.npz", "benchmark/data/weather.npz", "benchmark/build.py", "benchmark/bench.py", "benchmark/score.py", "src/backburn_nightly/core.py", "src/backburn_nightly/models.json"]
     LOCK.write_text(json.dumps(dict(sha256={f: sha(f) for f in files}, thresholds=json.loads(CV.read_text())["thresholds"]), indent=1) + "\n")
 
 
@@ -162,24 +174,33 @@ def test():
     L = json.loads(LOCK.read_text())
     for f, h in L["sha256"].items():
         assert sha(f) == h, f"{f} differs from the lock"
-    M, (P, m0, m1, W) = json.loads(MODELS.read_text()), load("test")
-    fires, _ = by_fire(P)
-    st = {n: [] for n in [*NAMES, "nightly, later weather"]}
-    for i, p in enumerate(P):
-        X = features(p, m0[i], W, i)
-        for n in NAMES:
-            st[n].append(pair_stats(grid(M, n, m0[i], X, p), m0[i], m1[i]))
-        st["nightly, later weather"].append(pair_stats(grid(M, "nightly", m0[i], features(p, m0[i], W, i, forecast=False), p), m0[i], m1[i]))
-    r = report(st, fires, L["thresholds"] | {"nightly, later weather": L["thresholds"]["nightly"]}, PAIRS)
-    r["pairs_with_archived_forecast"] = int((W["fcst_hours"] > 0).sum())
+    M = json.loads(MODELS.read_text())
+    P, m0, m1, W = load("test")
+    fires = by_fire(P)[0]
+    r = report(score(lambda p: M, P, m0, m1, W), fires, L["thresholds"], PAIRS)
+    Q, a, b, w = load("test", disagree=True)
+    if Q:  # the same scores with the contradicting pairs added
+        st = score(lambda p: M, P + Q, np.concatenate([m0, a]), np.concatenate([m1, b]), np.concatenate([W, w]))
+        r["with_disagreeing_maps"] = report(st, by_fire(P + Q)[0], L["thresholds"], PAIRS)
     r = json.loads(json.dumps(r))
     if RESULT.exists():
-        old = json.loads(RESULT.read_text())
-        assert old["methods"] == r["methods"] and old["compare"] == r["compare"], "this run differs from the saved result"
-        print("Same as the saved result.\n")
+        gap = worst(json.loads(RESULT.read_text()), r)
+        print(f"Largest difference from the saved result: {gap:.5f}\n")
+        assert gap <= 0.001, "this run differs from the saved result by more than 0.001"
     else:
         RESULT.write_text(json.dumps(r, indent=1) + "\n")
     show(r)
+
+
+def worst(a, b):
+    """The largest difference between two results. Processors round differently in the last digits. Counts are compared as a share."""
+    if isinstance(a, dict):
+        assert a.keys() == b.keys()
+        return max((worst(a[k], b[k]) for k in a), default=0)
+    if isinstance(a, list):
+        assert len(a) == len(b)
+        return max((worst(x, y) for x, y in zip(a, b)), default=0)
+    return abs(a - b) / max(1, abs(a))
 
 
 if __name__ == "__main__":

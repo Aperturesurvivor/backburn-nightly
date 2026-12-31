@@ -1,4 +1,6 @@
-# Run record: Backburn Nightly 0.1
+# Run record: Backburn Nightly 0.1 (rejected)
+
+> **Do not use these numbers.** An independent review on 2026-12-31 reproduced them and rejected the version before release. The forecast started at the time of the map, and 245 of the 247 maps were saved hours later. The method also knew the true time of the next map, and some of its weather was issued after the start. One test fire had been scored by an older Backburn version. [Version 0.2](run-0.2.md) corrects this and has a new test. The code and data of 0.1 are in the Git tag `v0.1.0-rejected`.
 
 Written 2026-12-31, before the 2025 test fires were scored. `benchmark/lock.json` holds the hashes of the data, code and model, and the thresholds.
 

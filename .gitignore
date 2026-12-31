@@ -3,3 +3,4 @@ __pycache__/
 .venv/
 backburn-forecast.geojson
 .DS_Store
+benchmark/.cache/

@@ -11,7 +11,7 @@ import numpy as np
 V = ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "temperature_2m", "relative_humidity_2m", "precipitation"]
 
 
-def hrrr(lat, lon, hours=24, start=None):
+def hrrr(lat, lon, start=None, hours=24):
     if not (24 < lat < 50 and -125 < lon < -66):
         raise ValueError("Backburn works only in the 48 connected US states.")
     a = (start or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc).replace(minute=0, second=0, microsecond=0)

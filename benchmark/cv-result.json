@@ -1,128 +1,128 @@
 {
- "pairs": 950,
- "fires": 297,
+ "pairs": 1280,
+ "fires": 390,
  "methods": {
   "repeat yesterday": {
-   "growth": 0.1895,
-   "total": 0.8362,
-   "persistence": 0.9081,
-   "ap": 0.1046,
-   "brier": 34182.9889,
-   "thr": 301.0,
-   "best_total": 0.9082
+   "growth": 0.1926,
+   "total": 0.8402,
+   "persistence": 0.9037,
+   "ap": 0.0913,
+   "brier": 0.0084,
+   "thr": 270.0,
+   "best_total": 0.9037
   },
   "distance": {
-   "growth": 0.2162,
-   "total": 0.8354,
-   "persistence": 0.9081,
-   "ap": 0.0972,
-   "brier": 31675.165,
-   "thr": 249.0,
-   "best_total": 0.9081
+   "growth": 0.2313,
+   "total": 0.8303,
+   "persistence": 0.9037,
+   "ap": 0.0969,
+   "brier": 0.0075,
+   "thr": 252.0,
+   "best_total": 0.9037
+  },
+  "distance+growth": {
+   "growth": 0.1688,
+   "total": 0.8674,
+   "persistence": 0.9037,
+   "ap": 0.1348,
+   "brier": 0.0073,
+   "thr": 229.0,
+   "best_total": 0.9037
   },
   "distance+fire": {
-   "growth": 0.1843,
-   "total": 0.8618,
-   "persistence": 0.9081,
-   "ap": 0.1366,
-   "brier": 30926.837,
-   "thr": 243.0,
-   "best_total": 0.9081
+   "growth": 0.2091,
+   "total": 0.8522,
+   "persistence": 0.9037,
+   "ap": 0.1356,
+   "brier": 0.0073,
+   "thr": 249.0,
+   "best_total": 0.9037
   },
   "nightly": {
-   "growth": 0.1914,
-   "total": 0.8322,
-   "persistence": 0.9081,
-   "ap": 0.1426,
-   "brier": 30678.6624,
-   "thr": 269.0,
-   "best_total": 0.9081
-  },
-  "nightly+dryness": {
-   "growth": 0.1984,
-   "total": 0.8291,
-   "persistence": 0.9081,
-   "ap": 0.1539,
-   "brier": 30464.8116,
-   "thr": 272.0,
-   "best_total": 0.9081
+   "growth": 0.2173,
+   "total": 0.8296,
+   "persistence": 0.9037,
+   "ap": 0.1522,
+   "brier": 0.0072,
+   "thr": 267.0,
+   "best_total": 0.9037
   }
  },
  "compare": {
   "nightly minus distance": {
    "growth": [
-    -0.0247,
-    -0.0482,
-    -0.0014,
-    229
+    -0.014,
+    -0.0331,
+    0.0064,
+    304
    ],
    "total": [
-    -0.0031,
-    -0.0184,
-    0.012,
-    297
+    -0.0007,
+    -0.0139,
+    0.0129,
+    390
    ],
    "ap": [
-    0.0454,
-    0.0159,
-    0.0846
+    0.0553,
+    0.0266,
+    0.0934
    ]
   },
   "nightly minus repeat yesterday": {
    "growth": [
-    0.0019,
-    -0.019,
-    0.0212,
-    229
+    0.0247,
+    0.0072,
+    0.0431,
+    304
    ],
    "total": [
-    -0.004,
-    -0.0194,
-    0.0117,
-    297
+    -0.0107,
+    -0.0238,
+    0.0026,
+    390
    ],
    "ap": [
-    0.038,
-    0.0014,
-    0.0732
+    0.0609,
+    0.0277,
+    0.0974
+   ]
+  },
+  "nightly minus distance+growth": {
+   "growth": [
+    0.0484,
+    0.0324,
+    0.0654,
+    304
+   ],
+   "total": [
+    -0.0378,
+    -0.0486,
+    -0.0269,
+    390
+   ],
+   "ap": [
+    0.0173,
+    -0.0069,
+    0.0447
    ]
   },
   "nightly minus distance+fire": {
    "growth": [
-    0.0071,
-    -0.0114,
-    0.0252,
-    229
+    0.0082,
+    -0.0073,
+    0.0236,
+    304
    ],
    "total": [
-    -0.0295,
-    -0.0421,
-    -0.0174,
-    297
+    -0.0226,
+    -0.0327,
+    -0.0122,
+    390
    ],
    "ap": [
-    0.006,
-    -0.0149,
-    0.0309
-   ]
-  },
-  "nightly+dryness minus nightly": {
-   "growth": [
-    0.0069,
-    -0.0054,
-    0.0191,
-    229
-   ],
-   "total": [
-    -0.0031,
-    -0.0093,
-    0.0029,
-    297
-   ],
-   "ap": [
-    0.0113,
-    -0.0142,
-    0.0434
+    0.0166,
+    -0.0076,
+    0.0446
    ]
   }
  },
@@ -131,89 +131,224 @@
    {
     "low": 0,
     "high": 0.01,
-    "said": 0.0022,
-    "burned": 0.0019,
-    "cells": 4071873
+    "said": 0.0026,
+    "burned": 0.0024,
+    "interval": [
+     0.0013,
+     0.0038
+    ],
+    "cells": 5234577
    },
    {
     "low": 0.01,
     "high": 0.02,
     "said": 0.0141,
-    "burned": 0.0145,
-    "cells": 282137
+    "burned": 0.0137,
+    "interval": [
+     0.0096,
+     0.0185
+    ],
+    "cells": 437870
    },
    {
     "low": 0.02,
     "high": 0.05,
-    "said": 0.0313,
-    "burned": 0.0331,
-    "cells": 202889
+    "said": 0.0311,
+    "burned": 0.0317,
+    "interval": [
+     0.0241,
+     0.0402
+    ],
+    "cells": 293964
    },
    {
     "low": 0.05,
     "high": 0.1,
-    "said": 0.0701,
-    "burned": 0.0673,
-    "cells": 88610
+    "said": 0.0698,
+    "burned": 0.0686,
+    "interval": [
+     0.0563,
+     0.0816
+    ],
+    "cells": 124389
    },
    {
     "low": 0.1,
     "high": 0.2,
-    "said": 0.1399,
-    "burned": 0.149,
-    "cells": 61450
+    "said": 0.1438,
+    "burned": 0.1528,
+    "interval": [
+     0.1356,
+     0.1715
+    ],
+    "cells": 85133
+   }
+  ],
+  "distance+growth": [
+   {
+    "low": 0,
+    "high": 0.01,
+    "said": 0.0023,
+    "burned": 0.002,
+    "interval": [
+     0.001,
+     0.0032
+    ],
+    "cells": 5305728
+   },
+   {
+    "low": 0.01,
+    "high": 0.02,
+    "said": 0.0141,
+    "burned": 0.0136,
+    "interval": [
+     0.0091,
+     0.0189
+    ],
+    "cells": 400908
+   },
+   {
+    "low": 0.02,
+    "high": 0.05,
+    "said": 0.0311,
+    "burned": 0.034,
+    "interval": [
+     0.0257,
+     0.0436
+    ],
+    "cells": 268976
+   },
+   {
+    "low": 0.05,
+    "high": 0.1,
+    "said": 0.0693,
+    "burned": 0.0765,
+    "interval": [
+     0.063,
+     0.0915
+    ],
+    "cells": 110527
+   },
+   {
+    "low": 0.1,
+    "high": 0.2,
+    "said": 0.1394,
+    "burned": 0.1435,
+    "interval": [
+     0.1235,
+     0.1642
+    ],
+    "cells": 63611
+   },
+   {
+    "low": 0.2,
+    "high": 1,
+    "said": 0.2653,
+    "burned": 0.258,
+    "interval": [
+     0.2257,
+     0.2937
+    ],
+    "cells": 26182
    }
   ],
   "nightly": [
    {
     "low": 0,
     "high": 0.01,
-    "said": 0.0014,
-    "burned": 0.0013,
-    "cells": 4126021
+    "said": 0.0015,
+    "burned": 0.0012,
+    "interval": [
+     0.0007,
+     0.0019
+    ],
+    "cells": 5326161
    },
    {
     "low": 0.01,
     "high": 0.02,
     "said": 0.0142,
-    "burned": 0.0129,
-    "cells": 237863
+    "burned": 0.0138,
+    "interval": [
+     0.0084,
+     0.0208
+    ],
+    "cells": 343363
    },
    {
     "low": 0.02,
     "high": 0.05,
-    "said": 0.0314,
-    "burned": 0.0357,
-    "cells": 185736
+    "said": 0.0315,
+    "burned": 0.0342,
+    "interval": [
+     0.0245,
+     0.0457
+    ],
+    "cells": 274293
    },
    {
     "low": 0.05,
     "high": 0.1,
     "said": 0.0695,
-    "burned": 0.077,
-    "cells": 85594
+    "burned": 0.0774,
+    "interval": [
+     0.0609,
+     0.0959
+    ],
+    "cells": 126475
    },
    {
     "low": 0.1,
     "high": 0.2,
-    "said": 0.1381,
-    "burned": 0.1367,
-    "cells": 47894
+    "said": 0.1379,
+    "burned": 0.1453,
+    "interval": [
+     0.1201,
+     0.1735
+    ],
+    "cells": 70795
    },
    {
     "low": 0.2,
     "high": 1,
-    "said": 0.2268,
-    "burned": 0.2433,
-    "cells": 23851
+    "said": 0.2265,
+    "burned": 0.2493,
+    "interval": [
+     0.2,
+     0.3029
+    ],
+    "cells": 34844
    }
   ]
  },
  "thresholds": {
-  "repeat yesterday": 301,
-  "distance": 249,
-  "distance+fire": 243,
-  "nightly": 269,
-  "nightly+dryness": 272
+  "repeat yesterday": 270,
+  "distance": 252,
+  "distance+growth": 229,
+  "distance+fire": 249,
+  "nightly": 267
+ },
+ "ap_by_sampling_seed": {
+  "0": {
+   "repeat yesterday": 0.0913,
+   "distance": 0.0969,
+   "distance+growth": 0.1348,
+   "distance+fire": 0.1356,
+   "nightly": 0.1522
+  },
+  "1": {
+   "repeat yesterday": 0.0913,
+   "distance": 0.0969,
+   "distance+growth": 0.1347,
+   "distance+fire": 0.1354,
+   "nightly": 0.1522
+  },
+  "2": {
+   "repeat yesterday": 0.0913,
+   "distance": 0.0969,
+   "distance+growth": 0.1349,
+   "distance+fire": 0.1355,
+   "nightly": 0.1524
+  }
  }
 }

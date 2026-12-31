@@ -1,18 +1,19 @@
 {
  "sha256": {
-  "benchmark/data/pairs.json": "0842c977129d9193537714edf423e516859243c6076b13d9129dc344e01a1042",
-  "benchmark/data/masks.npz": "69ac364d2d6142a06b9d02f76db62a19776a43858d486e8593c9cbb1c1f41689",
-  "benchmark/data/weather.npz": "72941375331963affbbebd7d7f5304176ade7408d83a7bf530fff2d6ca54de4a",
-  "benchmark/bench.py": "c5163e875cd979196670935797f9f099d7611a8ecd9812e19e09c2251941d09a",
-  "benchmark/score.py": "21a9d0c0a3980c3a8e5deccad4f60ecbd0e244c6160128245ee5979f500d15be",
-  "src/backburn_nightly/core.py": "b3d000c8185148a1f04c22d247b617f21b137545e66c7fb4469c87afd8464228",
-  "src/backburn_nightly/models.json": "f0e574826d1ce14c464e8651fd81afc60ff5e4e3f021497d3a74f57e791fc350"
+  "benchmark/data/pairs.json": "9fad634782c888725bf212c253f4b53773de3930d017eaac2f90174b509d27b2",
+  "benchmark/data/masks.npz": "0e72abce924c112d9ef408bf799549b6c3b65ee8571c57145750ccd9215d1a12",
+  "benchmark/data/weather.npz": "7d5c05f609767372cdab60651d799e206d6b381290d96e8508e79f6bd6596c18",
+  "benchmark/build.py": "1a78907b930d1294767a380ad83a92e5797b4ad66c5b0c5f1a1d58af8af5c9cd",
+  "benchmark/bench.py": "0f76bdb79a7259f1d204a3a50d6972bf5adb6e519d8c0d61913726ede5e3d1dc",
+  "benchmark/score.py": "88b780b3735222ca48b496fe4e30bec565769a5b618a0c944d13feacbdfa788d",
+  "src/backburn_nightly/core.py": "8a41fda03b18cab5277c84197cd79e1ecdf97a35dc3c3b40bd2163ec98500ef8",
+  "src/backburn_nightly/models.json": "1a6d2675913d2f5b781ee824a278a7667e3b7088c65b8bc1acb9d843934bc640"
  },
  "thresholds": {
-  "repeat yesterday": 301,
-  "distance": 249,
-  "distance+fire": 243,
-  "nightly": 269,
-  "nightly+dryness": 272
+  "repeat yesterday": 270,
+  "distance": 252,
+  "distance+growth": 229,
+  "distance+fire": 249,
+  "nightly": 267
  }
 }
