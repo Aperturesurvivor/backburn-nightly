@@ -4,3 +4,4 @@ __pycache__/
 backburn-forecast.geojson
 .DS_Store
 benchmark/.cache/
+uv.lock
