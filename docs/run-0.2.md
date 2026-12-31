@@ -56,4 +56,33 @@ The test is scored once. The result goes in this record, good or bad.
 
 ## Result
 
-Not scored yet.
+Scored once on 2026-12-31, after the commit that holds the lock (`8e2d666`). `benchmark/test-result.json` has every number.
+
+| Method | Average precision | Growth Dice | Total Dice |
+| --- | ---: | ---: | ---: |
+| No change | | 0 | **0.909** |
+| Repeat yesterday | 0.132 | 0.181 | 0.850 |
+| Distance | 0.114 | 0.188 | 0.850 |
+| Distance and growth | **0.182** | 0.172 | 0.877 |
+| Distance and fire | 0.181 | 0.197 | 0.868 |
+| **Nightly** | 0.168 | **0.210** | 0.845 |
+
+| It said | Average forecast | Share inside the next map | 95% interval |
+| --- | ---: | ---: | ---: |
+| 1 to 2% | 1.4% | 1.7% | 1.1 to 2.6% |
+| 2 to 5% | 3.1% | 4.7% | 3.1 to 6.8% |
+| 5 to 10% | 6.9% | 9.3% | 7.0 to 12.2% |
+| 10 to 20% | 13.9% | 17.1% | 13.4 to 21.3% |
+| 20% or more | 22.1% | 26.1% | 19.2 to 33.4% |
+
+1. **Better order than distance alone: passes.** Average precision is higher by 0.054, 95% interval +0.019 to +0.090. With the 4 contradicting pairs added it is +0.053, interval +0.021 to +0.087.
+2. **The percentages hold: passes.** The share inside the next map was 1.2 to 1.5 times the average forecast. In 2026 the forecast was a little low in every band from 1% up.
+3. **The simplest rule with growth does as well.** `distance+growth` has no wind, humidity or size. Its average precision is 0.182, and the difference (-0.014, interval -0.047 to +0.020) is not measurable. The weather terms therefore add nothing measurable to the order. `nightly` has a higher growth Dice (+0.038, interval +0.009 to +0.067) and a lower total Dice (-0.032, interval -0.046 to -0.019).
+4. Against `repeat yesterday`, average precision is +0.035, interval -0.016 to +0.083: no measurable difference.
+5. As a yes or no map, tonight's edge has the highest total Dice, as expected.
+
+6. Misses (`benchmark/misses.py`, written after the test, nothing fitted): 10% of all new ground was where the forecast said under 1%. In the 236 pairs that grew by 3% or more, the expected new area was 0.79 of the real one in the middle case, and 0.41 to 1.79 in the middle half.
+
+## What this means
+
+The useful part is the last growth of the fire, turned into a percentage for each distance. A user who knows only the distance to the edge gets a worse order. The wind makes the picture lean, and this test cannot show that the lean helps.
