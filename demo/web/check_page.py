@@ -193,6 +193,24 @@ with sync_playwright() as p:
         pg.wait_for_timeout(1500)
         ok("weather " + k, ex(pg) is None, st(pg), pg.errs)
         pg.close()
+    cfg = {}
+    pg = page()  # the picture must give the real minute of both maps
+    pg.evaluate("()=>{window.T=[];const f=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...a){T.push(t);return f.call(this,t,...a)}}")
+    ready(pg)
+    for k in range(6):
+        pg.evaluate("T.length=0")
+        pg.click("#bb-reveal")
+        with pg.expect_download():
+            pg.click("#bb-png")
+        m = json.loads((HERE / "data" / "fires" / f"{json.loads((HERE / 'data' / 'fires.json').read_text())[0]['id']}.json").read_text())["maps"][k]
+        want = [dt.datetime.fromtimestamp(m[t] / 1000, dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC") for t in ("t0", "t1")]
+        text = " ".join(map(str, pg.evaluate("T")))
+        ok(f"picture times, map {k + 1}", all(w in text for w in want), want)
+        pg.click("#bb-reveal")
+        if k < 5:
+            pg.click("#bb-next")
+            ready(pg)
+    pg.close()
     b.close()
 print("failed:", fails)
 sys.exit(fails > 0)

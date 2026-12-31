@@ -187,7 +187,7 @@ function openStep() {
   $("bb-reveal").textContent = revealed ? "Hide what happened" : "Show what happened";
   const id = clear(), kx = 6371008.8 * Math.PI / 180 * Math.cos(p.lat * Math.PI / 180), ky = 6371008.8 * Math.PI / 180;
   const poly = a => a.map(q => q.map(unpack));
-  show({ key: key(), name: fire.name, grid: { lat: p.lat, lon: p.lon, kx, ky, width: p.cell * SIZE, cell: p.cell }, mask: cells(p.cells), nextMask: cells(p.nextCells), hectares: p.hectares, polygons: poly(p.now), next: poly(p.next), hours: p.hours, from: p.t0, mapped: p.t0, origin: "NIFC", growth: p.growth, weather: p.weather }, id);
+  show({ key: key(), name: fire.name, grid: { lat: p.lat, lon: p.lon, kx, ky, width: p.cell * SIZE, cell: p.cell }, mask: cells(p.cells), nextMask: cells(p.nextCells), hectares: p.hectares, polygons: poly(p.now), next: poly(p.next), hours: p.hours, nextTime: p.t1, from: p.t0, mapped: p.t0, origin: "NIFC", growth: p.growth, weather: p.weather }, id);
 }
 const pickFire = () => { const p = openFire(+$("bb-fire").value), id = job; return p.catch(() => { if (id === job) clear("The fire did not load. Choose it again."); }); };
 $("bb-fire").onchange = pickFire;
@@ -288,7 +288,7 @@ $("bb-png").onclick = () => {
   x.drawImage(canvas, 0, 0);
   x.fillStyle = "#14191c"; x.font = "500 26px Barlow, Arial, sans-serif";
   x.fillText(`${name || "Fire"}: chance of being inside a later map, ${utc(from)} to ${utc(from + 24 * HOUR)}`, 20, W + 40, W - 40);
-  x.font = "400 22px Barlow, Arial, sans-serif"; const lines = [`Gray: mapped ${utc(mapped)}.${old ? " OLD MAP, never tested." : ""} Orange: 1, 2, 5, 10, 20% and more.${view.next ? ` Blue: added on the map of ${utc(mapped + view.hours * HOUR)}.` : ""}`, SOURCE, `Weather: NOAA HRRR, Open-Meteo.com, CC BY 4.0, https://open-meteo.com/en/licence, changed. Background: USGS. Perimeter: ${origin}.`];
+  x.font = "400 22px Barlow, Arial, sans-serif"; const lines = [`Gray: mapped ${utc(mapped)}.${old ? " OLD MAP, never tested." : ""} Orange: 1, 2, 5, 10, 20% and more.${view.next ? ` Blue: added on the map of ${utc(view.nextTime)}.` : ""}`, SOURCE, `Weather: NOAA HRRR, Open-Meteo.com, CC BY 4.0, https://open-meteo.com/en/licence, changed. Background: USGS. Perimeter: ${origin}.`];
   lines.forEach((t, i) => x.fillText(t, 20, W + 76 + 34 * i, W - 40));
   c.toBlob(b => save(b, "png", name));
 };

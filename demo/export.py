@@ -50,7 +50,7 @@ for i, p in enumerate(P):
     g = [shape(json.loads((CACHE / "geom" / f"{p['year']}_{p[k]}.json").read_text())).buffer(0) for k in ("oid0", "oid1")]
     tol = 0.2 * p["cell_m"] / 111000
     w = {n: [None if not np.isfinite(v) else round(float(v), 3) for v in a] for n, a in zip(("speed", "direction", "gust", "temp", "rh", "rain", "hour"), W[i])}
-    fires.setdefault(p["fire"], []).append(dict(t0=p["t0"], lat=p["lat"], lon=p["lon"], cell=p["cell_m"], hours=p["hours"], hectares=p["area_ha"], growth=p["growth_ha_day"], weather=w,
+    fires.setdefault(p["fire"], []).append(dict(t0=p["t0"], t1=p["t1"], lat=p["lat"], lon=p["lon"], cell=p["cell_m"], hours=p["hours"], hectares=p["area_ha"], growth=p["growth_ha_day"], weather=w,
                                                 cells=b64(tonight[i]), nextCells=b64(after[i]), now=pack(g[0], tol), next=pack(g[1], tol), name=p["name"]))
 shutil.rmtree(OUT, ignore_errors=True)
 (OUT / "fires").mkdir(parents=True)
