@@ -14,3 +14,5 @@ jobs:
       - run: pip install -e ".[dev]" -r benchmark/requirements.txt
       - run: pytest -q
       - run: python benchmark/bench.py test
+      - run: pip install playwright && playwright install --with-deps chromium
+      - run: python demo/web/check_page.py

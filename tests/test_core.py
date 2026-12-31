@@ -74,6 +74,21 @@ def test_crossed_outline_is_refused():
         forecast(bow, weather=wind(0))
 
 
+def test_missing_or_short_weather_is_refused():
+    for hour, row in ((13, 1), (0, 5)):
+        w = wind(0.0)
+        w[row, hour] = np.nan
+        with pytest.raises(ValueError, match="weather"):
+            forecast(FIRE, weather=w)
+    with pytest.raises(ValueError, match="weather"):
+        forecast(FIRE, weather=wind(0.0)[:, :5])
+
+
+def test_coordinates_must_be_numbers():
+    with pytest.raises(ValueError, match="number"):
+        forecast(dict(type="Polygon", coordinates=[[[str(x), y] for x, y in box(-115.03, 44.98, -114.97, 45.02)]]), weather=wind(0))
+
+
 def test_overlapping_polygons_add_up():
     a, b = box(-115.03, 44.98, -114.97, 45.02), box(-115.0, 44.98, -114.94, 45.02)
     both = polygons_of(dict(type="FeatureCollection", features=[dict(type="Feature", geometry=dict(type="Polygon", coordinates=[r])) for r in (a, b)]))
@@ -92,10 +107,6 @@ def test_output_is_geojson():
 def test_page_gives_the_same_forecast(tmp_path):
     two = dict(type="MultiPolygon", coordinates=[[box(-115.03, 44.98, -114.97, 45.02), box(-115.02, 44.99, -115.01, 45.0)], [box(-115.0, 44.98, -114.94, 45.03)]])
     cases = [dict(geo=x, growth=g, weather=wind(d).tolist()) for x, g, d in ((FIRE, None, 200.0), (two, 300.0, 45.0), (FIRE, 4000.0, 310.0))]
-    gap = wind(120.0)
-    gap[3, 13], gap[0, 14], gap[1, 15], gap[5, 3] = np.nan, np.nan, np.nan, np.nan
-    gap[0, 13] = 25
-    cases.append(dict(geo=FIRE, growth=100.0, weather=[[None if np.isnan(v) else float(v) for v in r] for r in gap]))
     want = [forecast(c["geo"], c["growth"], weather=np.array(c["weather"], "float32")) for c in cases]
     (tmp_path / "in.json").write_text(json.dumps(dict(model=models()["nightly"], cases=cases)))
     r = subprocess.run(["node", str(ROOT / "demo/web/check.mjs"), str(tmp_path / "in.json")], capture_output=True, text=True, check=True)

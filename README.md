@@ -1,15 +1,15 @@
 # Backburn Nightly
 
-Give it tonight's perimeter of a US wildfire. It gives you the chance that each patch of ground around the fire is inside the next mapped perimeter, about 24 hours after that map.
+Give it a mapped perimeter of a US wildfire. It gives you the chance that each patch of ground around the fire is inside a later mapped perimeter, about a day on.
 
-> **Do not use this for evacuation decisions.** It is a research tool. If you are near a fire, follow your county's alerts and orders.
+> **Do not use this for evacuation decisions.** It is a research tool. If you are near a fire, follow your county's alerts and orders. Ground without a forecast is not safe ground.
 
 ```
 pip install .
 backburn-nightly tonight.geojson --growth 1200 --out forecast.geojson
 ```
 
-`tonight.geojson` is a perimeter in longitude and latitude. `--growth` is how many acres the fire grew over the last day. Give it if you can: it is the most useful number after the map itself. `--mapped` is the time of the map, if it is not now. The forecast covers the 24 hours after that time. The wind and humidity forecast comes from Open-Meteo, with no key ([free for non-commercial use](https://open-meteo.com/en/terms)). The output opens in QGIS, ArcGIS or geojson.io. Every cell has a `chance` from 0.01 up.
+`tonight.geojson` is a perimeter in longitude and latitude. `--growth` is the recent growth in acres per day. Give it if you can. `--mapped` is the time of the map, if it is not now. The forecast covers the 24 hours after that time. The wind and humidity forecast comes from Open-Meteo, with no key ([free for non-commercial use](https://open-meteo.com/en/terms)). The output opens in QGIS, ArcGIS or geojson.io. The file holds the cells with a `chance` of 0.01 or more.
 
 In Python:
 
@@ -20,13 +20,13 @@ from backburn_nightly import forecast, to_geojson
 grid, burned, chance = forecast(json.load(open("tonight.geojson")), growth_acres=1200)
 ```
 
-`demo/web/` holds the same method as a web page with no server: replay the 124 test fires, open a fire from the current national map, or load a file. `demo/web/pack.sh` copies it into a website that wraps `page.html`.
+`demo/web/` holds the same method as a web page: replay the 124 test fires, open a recent NIFC perimeter, or load a file. It needs a host for the files, and it calls Open-Meteo, USGS and NIFC from the browser. `demo/web/pack.sh` copies it into a website that wraps `page.html`. `demo/web/check_page.py` tests it in a browser.
 
 ## How good is it?
 
-Learned from 390 fires of 2022 to 2025. Scored once on 414 pairs of maps from 124 fires of 2026, with the claims and pass bars committed first ([run record](docs/run-0.2.md)). Every map and growth number in the test has a save time before the forecast starts, and every weather run started before the map time. The exact minute when each one became public is not on record.
+Learned from 390 fires of 2022 to 2025. Tested on 414 pairs of maps from 124 other fires of 2026. The main tests and pass bars were committed before the first recorded score ([run record](docs/run-0.2.md)). The second map of a pair is the one nearest to 24 hours later, between 18 and 30.
 
-| It said | Average forecast | Share inside the next map |
+| It said | Average forecast | Share inside the later map |
 | --- | ---: | ---: |
 | 1 to 2% | 1.4% | 1.7% |
 | 2 to 5% | 3.1% | 4.7% |
@@ -42,21 +42,27 @@ Learned from 390 fires of 2022 to 2025. Scored once on 414 pairs of maps from 12
 | **Backburn Nightly** | 0.168 | **0.210** | 0.845 |
 | Distance and last growth, fitted | **0.182** | 0.172 | 0.877 |
 
-- It orders the ground better than distance alone: +0.054, 95% interval +0.019 to +0.090. That was the main claim, and it passed. Most of this lead is knowing which fires will grow. Inside a single map the lead is small: +0.014, interval +0.009 to +0.020.
-- The percentages hold within the bar that was set (half to twice). In 2026 they were a little low.
-- **A simpler rule does as well over all fires.** Distance and last growth, with no weather, has no measurable difference in average precision (interval -0.047 to +0.020). Inside a single map Backburn is a little better (+0.014, interval +0.009 to +0.020, measured after the test).
-- It can miss. 10% of the new ground inside the test grids was where it said under 1%. In the middle half of the pairs that grew, it expected 0.4 to 1.8 times the real new area (`benchmark/describe.py`).
-- If you need one yes or no map, tonight's edge has the highest total Dice of the methods here, at the cutoffs that were locked, because most fires barely move in a day.
+Average precision puts all cells of all fires in one ranking, and each fire has the same weight. Growth Dice is for the 236 pairs that added at least 5 cells and 3%.
 
-Version 0.1 was [rejected by an independent review](docs/run-0.1.md) before release, because its test used information from after the forecast time.
+- **Better than distance alone.** The lead is +0.054, 95% interval +0.019 to +0.090. This was the main test, and it passed.
+- **No measurable difference from distance with last growth** (-0.014, interval -0.047 to +0.020). That rule has no weather.
+- Inside single maps, Backburn leads both of those rules by 0.014 on average (interval +0.009 to +0.020, 360 maps from 116 fires, measured after the test).
+- **The percentages passed the bar (half to twice), and they were too low.** The real shares were 1.2 to 1.5 times the forecast. These are averages. One fire can be very different.
+- **It can miss.** 10% of the ground added inside the test grids was where it said under 1%. In the 236 pairs that grew, the expected area was 0.8 times the added area in the middle case, and 0.4 to 1.8 times in the middle half (`benchmark/describe.py`).
+- As a yes or no map at the locked cutoffs, a copy of the starting map had the highest total Dice.
 
-## What it does not see
+## What it does not know
 
-Roads, rivers, fuel breaks, crews, slope, vegetation and spot fires. It learned from fires that crews map every day, so it is probably too high for a quiet fire or an old map. It covers the 48 connected states. A map can show ground that burned earlier and was mapped late, so "inside the next map" is close to "burned", with exceptions.
+- Roads, rivers, fuel breaks, crews, slope, vegetation and spot fires.
+- When ground burned. A later map can add ground that burned earlier, or correct a mistake.
+- Quiet fires, old maps and places outside the 48 connected states. It learned from fires that crews map every day, and nothing else was tested.
+- The exact public time of its test inputs. The test uses the save times that NIFC records and archived weather forecasts. We cannot prove the minute when each one was public.
+
+Two earlier rounds of independent review rejected versions [0.1](docs/run-0.1.md) and 0.2 before release. The scores of 0.2 did not change. Its page and its claims did.
 
 ## The benchmark
 
-1,694 pairs of mapped perimeters from 514 fires, 2022 to 2026, with the weather forecasts and the time when each map was saved, in 1.5 MB. Another 35 pairs are marked, because their two maps contradict each other. Beat it:
+1,694 pairs of mapped perimeters from 514 fires, 2022 to 2026, with 24 hours of weather and the recorded save time of the first map, in 1.5 MB. Another 35 pairs are marked, because the second map covers under 80% of the first. Beat it:
 
 ```
 pip install -e . -r benchmark/requirements.txt
@@ -64,7 +70,7 @@ python benchmark/bench.py cv      # 5 folds on the 2022 to 2025 fires, about 80 
 python benchmark/bench.py test    # repeats the 2026 result and compares it with the saved one
 ```
 
-`benchmark/data/pairs.json` describes each pair, with the row numbers of its source. `masks.npz` holds both maps as packed 128 x 128 grids, and `weather.npz` the 24 hours of weather. `benchmark/build.py` rebuilds all of it from the public sources. The 2026 fires are now public here, so a new method that is tuned on them needs newer fires for a clean test.
+`benchmark/data/pairs.json` describes each pair, with the row numbers of its source. `masks.npz` holds both maps as packed 128 x 128 grids, and `weather.npz` the 24 hours of weather. `benchmark/build.py` made these files. The public sources change, so a new download can differ. Its comments say that every input was public at the forecast time. That is too strong, and the file is locked with the test, so the correction is in the run record. The weather of 2022 and 2023 is a series of short HRRR forecasts and is used only for training. Four test rows and one row behind a growth rate have the NIFC flag "Cooperators". NIFC serves them on its public layer. The 2026 fires are now public here, so a new method that is tuned on them needs newer fires for a clean test.
 
 ## Credit
 

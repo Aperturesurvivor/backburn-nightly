@@ -65,3 +65,5 @@
 @media (max-width:900px){.bb-head,.bb-grid,.bb-two{grid-template-columns:minmax(0,1fr)}.bb-head{gap:18px}}
 @media (max-width:480px){.bb-legend li{width:50px}}
 .bb-link:disabled{opacity:.35;cursor:default}
+.bb-credit{margin:10px 0 0}
+.bb-side :disabled{cursor:default}

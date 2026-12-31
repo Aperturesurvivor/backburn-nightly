@@ -1,0 +1,198 @@
+"""Browser tests of the page: slow loads, late answers, old map times and missing weather. Weather is made up here.
+
+Run: pip install playwright && playwright install chromium && python demo/web/check_page.py
+"""
+
+import datetime as dt
+import functools
+import http.server
+import json
+import pathlib
+import sys
+import tempfile
+import threading
+from urllib.parse import urlparse, parse_qs
+from playwright.sync_api import sync_playwright
+
+HERE = pathlib.Path(__file__).parent
+ROOT = pathlib.Path(tempfile.mkdtemp())
+(ROOT / "backburn").symlink_to(HERE)
+(ROOT / "index.html").write_text(
+    '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/backburn/backburn.css">'
+    + (HERE / "page.html").read_text()
+    + '<script type="module" src="/backburn/app.js"></script>'
+)
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
+threading.Thread(target=server.serve_forever, daemon=True).start()
+U = f"http://127.0.0.1:{server.server_port}/"
+
+
+def wx(u, gap=False, short=False):
+    q = parse_qs(urlparse(u).query)
+    s = dt.datetime.fromisoformat(q["start_date"][0])
+    h = {"time": []}
+    V = dict(wind_speed_10m=5, wind_direction_10m=270, wind_gusts_10m=10, temperature_2m=30, relative_humidity_2m=15, precipitation=0)
+    for i in range(20 if short else 72):
+        t = s + dt.timedelta(hours=i)
+        h["time"].append(t.strftime("%Y-%m-%dT%H:%M"))
+        sun = (t.hour + 0.5 - 115 / 15) % 24
+        for k, v in V.items():
+            h.setdefault(k, []).append(None if gap and k == "wind_direction_10m" and 10 < sun < 20 else v)
+    return json.dumps({"hourly": h})
+
+
+def box(x=-115.0, d=0.02):
+    return dict(type="Polygon", coordinates=[[[x - d, 45 - d], [x + d, 45 - d], [x + d, 45 + d], [x - d, 45 + d], [x - d, 45 - d]]])
+
+
+F = lambda n, g: [dict(name=n + ".geojson", mimeType="application/geo+json", buffer=json.dumps(g).encode())]
+
+
+def ex(pg):
+    if pg.is_disabled("#bb-save"):
+        return None
+    with pg.expect_download() as d:
+        pg.click("#bb-save")
+    j = json.load(open(d.value.path()))
+    p = j["properties"]
+    return dict(
+        file=d.value.suggested_filename,
+        **{k: v for k, v in p.items() if k in ("fire", "from", "to", "mapped", "least_chance", "growth_acres_per_day", "cells_saved")},
+        n=len(j["features"]),
+    )
+
+
+st = lambda pg: pg.inner_text("#bb-status")
+ready = lambda pg: pg.wait_for_function("!document.querySelector('#bb-save').disabled", timeout=9000)
+fails = 0
+
+
+def ok(name, c, *x):
+    global fails
+    fails += not c
+    print("ok  " if c else "FAIL", name, *x)
+
+
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    cfg = {}
+
+    def page(hold=None):
+        pg = b.new_page(viewport=dict(width=1440, height=1000))
+        pg.errs = []
+        pg.held = []
+        pg.on("pageerror", lambda e: pg.errs.append(str(e)))
+        pg.route(
+            "**/api.open-meteo.com/**",
+            lambda r: (
+                pg.wheld.append(r)
+                if getattr(pg, "holdw", 0)
+                else r.fulfill(body=wx(r.request.url, **cfg), content_type="application/json", headers={"access-control-allow-origin": "*"})
+            ),
+        )
+        pg.wheld = []
+        pg.route("**/*nationalmap.gov/**", lambda r: r.abort())
+        if hold:
+            pg.route(f"**/{hold}*", lambda r: pg.held.append(r))
+        pg.set_default_timeout(5000)
+        pg.goto(U, wait_until="commit")
+        pg.wait_for_selector("#bb-save", state="attached")
+        pg.wait_for_timeout(700)
+        pg.evaluate("document.querySelectorAll('.bb details').forEach(d=>d.open=true)")
+        return pg
+
+    for hold in ("model.json", "fires.json"):
+        for src in ("Your file", "Recent maps"):
+            pg = page(hold)
+            dis = pg.eval_on_selector_all("[name=bb-src]", "e=>e.map(x=>x.disabled)")
+            try:
+                pg.click(".bb-side label:has([value=%s])" % ("own" if src == "Your file" else "live"), timeout=800, force=True)
+            except Exception:
+                pass
+            if src == "Your file":
+                try:
+                    pg.set_input_files("#bb-file", F("SelectedFire", box()), timeout=800)
+                except Exception:
+                    pass
+            pg.wait_for_timeout(200)
+            [r.continue_() for r in pg.held]
+            pg.wait_for_timeout(900)
+            chosen = pg.eval_on_selector("[name=bb-src]:checked", "e=>e.value")
+            ok(f"startup {hold} {src}", not pg.errs and (ex(pg) is not None), "disabled", dis, "chosen", chosen, ex(pg), st(pg), pg.errs)
+            pg.close()
+    pg = page(hold="model.json")
+    [r.abort() for r in pg.held]
+    pg.wait_for_timeout(800)
+    ok("model fails", pg.is_disabled("#bb-save"), st(pg), pg.errs)
+    pg.close()
+    pg = page()
+    pg.check("[name=bb-src][value=own]", force=True)
+    pg.set_input_files("#bb-file", F("One", box()))
+    ready(pg)
+    a = ex(pg)
+    ok("own", a["fire"] == "One", a)
+    now = dt.datetime.now(dt.timezone.utc)
+    print("  mapped type", pg.get_attribute("#bb-mapped", "type"), "tz", pg.evaluate("Intl.DateTimeFormat().resolvedOptions().timeZone"))
+    loc = lambda h: (dt.datetime.now() - dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M")
+    pg.fill("#bb-mapped", loc(20))
+    pg.eval_on_selector("#bb-mapped", "e=>e.blur()")
+    ready(pg)
+    a = ex(pg)
+    ok("20 h old", a is not None, a, st(pg))
+    pg.fill("#bb-growth", "500")
+    pg.eval_on_selector("#bb-growth", "e=>e.blur()")
+    ready(pg)
+    c = ex(pg)
+    ok("growth keeps time", c and c["from"] == a["from"], c)
+    pg.holdw = 1
+    pg.set_input_files("#bb-file", F("Two", box(-114.9)))
+    pg.wait_for_timeout(300)
+    ok("second file loading", pg.is_disabled("#bb-save"), "mapped", repr(pg.input_value("#bb-mapped")), "growth", repr(pg.input_value("#bb-growth")))
+    pg.set_input_files("#bb-file", F("Three", box(-114.8)))
+    pg.wait_for_timeout(300)
+    old, new = pg.wheld[0], pg.wheld[-1]
+    H = {"access-control-allow-origin": "*"}
+    new.fulfill(body=wx(new.request.url), content_type="application/json", headers=H)
+    ready(pg)
+    old.fulfill(body=wx(old.request.url), content_type="application/json", headers=H)
+    pg.wait_for_timeout(500)
+    d = ex(pg)
+    ok("late weather of old file", d["fire"] == "Three", d)
+    pg.holdw = 0
+    pg.fill("#bb-mapped", loc(30))
+    pg.eval_on_selector("#bb-mapped", "e=>e.blur()")
+    pg.wait_for_timeout(700)
+    ok("30 h old refused", ex(pg) is None, st(pg))
+    pg.fill("#bb-growth", "700")
+    pg.eval_on_selector("#bb-growth", "e=>e.blur()")
+    pg.wait_for_timeout(700)
+    ok("growth does not revive it", ex(pg) is None, st(pg))
+    pg.set_input_files("#bb-file", F("Four", box(-114.7)))
+    ready(pg)
+    pg.fill("#bb-mapped", loc(23.9))
+    pg.eval_on_selector("#bb-mapped", "e=>e.blur()")
+    ready(pg)
+    pg.evaluate("()=>{const n=Date.now;Date.now=()=>n()+36e5*2}")
+    pg.fill("#bb-growth", "900")
+    pg.eval_on_selector("#bb-growth", "e=>e.blur()")
+    pg.wait_for_timeout(700)
+    ok("time expires, then growth edit", ex(pg) is None, st(pg))
+    pg.close()
+    for k in ("gap", "short"):
+        cfg = {k: True}
+        pg = page()
+        pg.check("[name=bb-src][value=own]", force=True)
+        pg.set_input_files("#bb-file", F("G", box()))
+        pg.wait_for_timeout(1500)
+        ok("weather " + k, ex(pg) is None, st(pg), pg.errs)
+        pg.close()
+    b.close()
+print("failed:", fails)
+sys.exit(fails > 0)

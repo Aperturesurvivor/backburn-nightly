@@ -13,9 +13,9 @@ WARN = "Research tool. Do not use it for evacuation decisions. Follow your count
 
 
 def main(argv=None):
-    a = argparse.ArgumentParser(prog="backburn-nightly", description="Where could a wildfire be on the next map, about a day from now? " + WARN)
-    a.add_argument("perimeter", help="tonight's fire perimeter: a GeoJSON file in longitude and latitude")
-    a.add_argument("--growth", type=float, metavar="ACRES", help="how many acres the fire grew over the last day, if you know it")
+    a = argparse.ArgumentParser(prog="backburn-nightly", description="The chance that ground around a mapped wildfire is inside a later map, about a day on. " + WARN)
+    a.add_argument("perimeter", help="the mapped fire perimeter: a GeoJSON file in longitude and latitude")
+    a.add_argument("--growth", type=float, metavar="ACRES", help="recent growth in acres per day, if you know it")
     a.add_argument("--mapped", metavar="TIME", help="when the perimeter was mapped, such as 2026-08-01T21:30-07:00, in the last 24 hours (default: now)")
     a.add_argument("--out", default="backburn-forecast.geojson", help="output file (default %(default)s)")
     a = a.parse_args(argv)
@@ -29,7 +29,7 @@ def main(argv=None):
         sys.exit(f"No forecast: {e}")
     out = to_geojson(g, mask, p)
     out["properties"] = {"source": f"Backburn Nightly. {WARN}", "from": mapped.isoformat(timespec="minutes"), "to": (mapped + dt.timedelta(hours=24)).isoformat(timespec="minutes"),
-                         "data": "Weather: NOAA HRRR through Open-Meteo.com (https://open-meteo.com/en/licence, CC BY 4.0), changed into fire weather numbers."}
+                         "data": "Weather: NOAA HRRR through Open-Meteo.com (https://open-meteo.com/en/licence, CC BY 4.0), changed into fire weather numbers. Perimeter: the user's own file.", "least_chance": 0.01, "cells_saved": len(out["features"])}
     Path(a.out).write_text(json.dumps(out))
     ha, out = g.cell ** 2 / 1e4 * ACRES, mask == 0
     print(f"Mapped tonight           {mask.sum() * ha:12,.0f} acres")

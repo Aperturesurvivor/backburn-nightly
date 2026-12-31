@@ -1,4 +1,4 @@
-// Backburn Nightly 0.2.1: the chance that each cell around tonight's fire perimeter is inside the next mapped perimeter.
+// Backburn Nightly 0.2.2: the chance that each cell around tonight's fire perimeter is inside the next mapped perimeter.
 // The same method as src/backburn_nightly/core.py. It has no dependencies and runs in a browser or in Node.
 export const SIZE = 128;
 const RAD = Math.PI / 180, R = 6371008.8;
@@ -75,12 +75,12 @@ export function weatherSummary(w) {
   const us = part(Math.sin), vs = part(Math.cos), u = mean(ok(day.map(i => us[i]))), v = mean(ok(day.map(i => vs[i])));
   return { u, v, windMax: Math.max(...ok(w.speed)), gustMax: Math.max(...ok(w.gust)), rhMin: Math.min(...ok(w.rh)), rhMean: mean(ok(w.rh)), tempMax: Math.max(...ok(w.temp)), rain: ok(w.rain).reduce((s, x) => s + x, 0), wind: Math.hypot(u, v) };
 }
-/** At least 90% of the hourly values must be there. */
-export const weatherComplete = w => { const a = [w.speed, w.direction, w.gust, w.temp, w.rh].flat(); return w.speed.length === 24 && a.filter(Number.isFinite).length >= 0.9 * a.length; };
+/** A new forecast needs every value of all 24 hours. The same rule as in api.py. */
+export const weatherComplete = w => [w.speed, w.direction, w.gust, w.temp, w.rh, w.rain, w.hour].every(a => a.length === 24 && a.every(Number.isFinite));
 /** An outline that crosses itself has a wrong or zero area. The cells inside it show that. The same rule as check_area() in api.py. */
 export function areaIsClear({ mask, hectares }, cell) {
   const n = mask.reduce((s, v) => s + v, 0), ratio = hectares / (n * cell * cell / 1e4);
-  return hectares > 0 && !(n >= 30 && !(ratio > 0.7 && ratio < 1.43));
+  return hectares > 0 && !(n >= 30 && !(ratio > 0.7 && ratio < 1.43)) && !(n >= 300 && !(ratio > 0.9 && ratio < 1.11));
 }
 
 /** The chance that each cell is inside the next mapped perimeter, about 24 hours after this map. `growth` is the recent growth in hectares a day, or null when it is not known. */
