@@ -82,7 +82,14 @@ function paint() {
   path(rings);
   ctx.fill("evenodd");
   ctx.globalAlpha = 1;
-  if (next) { ctx.lineJoin = "round"; for (const [s, w] of [["#fff", 6], ["#0b5cad", 3]]) { ctx.strokeStyle = s; ctx.lineWidth = w; for (const r of next) { path([r]); ctx.stroke(); } } }
+  if (next) {
+    // Ground that burned between the two maps: inside the next perimeter and outside tonight's.
+    const c = new OffscreenCanvas(W, W), x = c.getContext("2d");
+    const trace = rs => { x.beginPath(); for (const r of rs) r.forEach(([lon, lat], i) => { const px = ((lon - g.lon) * g.kx + g.width / 2) / g.width * W, py = (g.width / 2 - (lat - g.lat) * g.ky) / g.width * W; i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.closePath(); };
+    x.fillStyle = "#1261b5"; trace(next); x.fill("evenodd");
+    x.globalCompositeOperation = "destination-out"; trace(rings); x.fill("evenodd");
+    ctx.drawImage(c, 0, 0);
+  }
   const km = [1, 2, 5, 10, 20, 50].filter(k => k * 1000 / g.width < 0.28).pop() || 1, len = km * 1000 / g.width * W;
   const e = W / (canvas.clientWidth || W);
   ctx.fillStyle = "rgba(255,255,255,.88)"; ctx.fillRect(12 * e, W - 50 * e, len + 20 * e, 38 * e);

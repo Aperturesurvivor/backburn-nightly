@@ -15,7 +15,7 @@
 .bb-keys span{display:flex;align-items:center;gap:9px}
 .bb-keys i{width:22px;height:12px;display:block}
 .bb-keys .k0{background:rgba(20,25,28,.72)}
-.bb-keys .k1{height:0;border-top:3px solid #0b5cad}
+.bb-keys .k1{background:#1261b5}
 .bb-seg{display:flex;margin-bottom:22px}
 .bb-seg label{flex:1}
 .bb-seg input{position:absolute;opacity:0}
