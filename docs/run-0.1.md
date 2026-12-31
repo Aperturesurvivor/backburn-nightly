@@ -33,3 +33,25 @@ Weather in the test is the HRRR forecast that was issued about a day before each
 4. The comparison with `repeat yesterday` is reported either way. It counts as better only if the whole interval is above zero.
 
 The test is scored once. The result goes in this record, good or bad.
+
+## Result
+
+Scored once on 2026-12-31, after the commit that holds the lock. `benchmark/test-result.json` has every number.
+
+| Method | Average precision | Growth Dice | Total Dice |
+| --- | ---: | ---: | ---: |
+| No change | | 0 | **0.906** |
+| Repeat yesterday | 0.092 | 0.248 | 0.787 |
+| Distance | 0.109 | **0.268** | 0.841 |
+| Distance and fire | 0.123 | 0.249 | 0.851 |
+| **Nightly** | **0.133** | 0.224 | 0.777 |
+| Nightly and dryness | 0.131 | 0.247 | 0.773 |
+
+1. **Better order than distance alone: fails.** The difference in average precision is +0.025, 95% interval -0.005 to +0.064. On 75 fires there is no measurable difference.
+2. **The percentages mean what they say: passes.** In the four bands from 1% to 20% the share that burned was 0.7 to 0.8 of the average forecast. The forecast runs a little high.
+3. **Against "no change":** as a yes or no map, tonight's edge has the higher total Dice, as expected.
+4. **Against "repeat yesterday":** average precision is higher by 0.042, interval +0.002 to +0.067. Growth Dice shows no measurable difference.
+
+Nightly has a lower total Dice than distance alone when both become yes or no maps (-0.064, interval -0.093 to -0.033). Use it for its percentages. Do not turn it into one line on a map.
+
+Dryness data from gridMET adds nothing measurable to average precision, so the tool does not need it. The forecast weather is as good as the later analysis for average precision.
