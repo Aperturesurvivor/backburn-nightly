@@ -215,6 +215,33 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     ok("bad file", locked() == [True, True] and ex(pg) is None, st(pg))
     pg.close()
+    pg = page()  # typed one key at a time, then deleted: the browser sends no change event for this
+    facts = lambda: pg.inner_text("#bb-facts")
+    pg.check("[name=bb-src][value=own]", force=True)
+    pg.set_input_files("#bb-file", F("Keys", box()))
+    ready(pg)
+    first = facts()
+    for text in (".5", "1200"):
+        pg.focus("#bb-growth")
+        for c in text:
+            pg.keyboard.type(c)
+        pg.wait_for_timeout(200)
+        ok(f"typed {text}", ex(pg)["growth_acres_per_day"] == float(text) and facts() != first)
+        pg.focus("#bb-growth")
+        pg.keyboard.press("ControlOrMeta+a")
+        pg.keyboard.press("Backspace")
+        pg.wait_for_timeout(200)
+        ok(f"deleted {text}", facts() == first and ex(pg)["growth_acres_per_day"] is None)
+        pg.keyboard.press("Tab")
+        pg.wait_for_timeout(100)
+        ok(f"deleted {text}, after Tab", facts() == first and ex(pg)["growth_acres_per_day"] is None)
+    for src in ("live", "own", "replay", "own"):  # change the source with the cursor in a field
+        if not pg.is_disabled("#bb-growth"):
+            pg.focus("#bb-growth")
+        pg.check(f"[name=bb-src][value={src}]", force=True)
+        pg.wait_for_timeout(150)
+    ok("no script errors", not pg.errs, pg.errs)
+    pg.close()
     for k, v in (("gap", True), ("short", True), ("drop", 0), ("drop", 8), ("twice", 7)):
         cfg = {k: v}
         pg = page()

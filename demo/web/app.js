@@ -14,7 +14,7 @@ const when = ms => `${new Date(ms).toLocaleString("en-US", { timeZone: "UTC", ye
 
 const title = n => (n || "No name").trim().toLowerCase().replace(/(^|[ -])[a-z]/g, c => c.toUpperCase());
 
-const HOUR = 3.6e6, SOURCE = "Backburn Nightly 0.2.5, a research forecast. Do not use it for evacuation decisions.";
+const HOUR = 3.6e6, SOURCE = "Backburn Nightly 0.2.6, a research forecast. Do not use it for evacuation decisions.";
 // `job` counts requests. An answer that belongs to an older request is thrown away, so the map, the menus and the saved files always agree.
 /** The state of every control that shapes a forecast. A forecast keeps the key it was made with, and only a forecast with the present key can be shown or saved. */
 const badEntry = () => [$("bb-growth"), $("bb-mapped")].some(e => e.offsetParent && e.validity.badInput); // typed, but not a full number or date
@@ -120,12 +120,21 @@ canvas.addEventListener("pointermove", e => {
 canvas.addEventListener("pointerleave", () => { $("bb-tip").hidden = true; });
 
 /* forecast */
+const answers = new Map(); // weather of the last 10 minutes, so that typing does not ask again
+function getWeather(url) {
+  const old = answers.get(url);
+  if (old && Date.now() - old.at < 6e5) return old.answer;
+  const answer = getJson(url);
+  answers.set(url, { at: Date.now(), answer });
+  answer.catch(() => answers.delete(url));
+  return answer;
+}
 async function openMeteo(lat, lon, start, hours) {
   const names = ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "temperature_2m", "relative_humidity_2m", "precipitation"];
   const day = ms => new Date(ms).toISOString().slice(0, 10);
-  const j = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=${names}&models=ncep_hrrr_conus&wind_speed_unit=ms&timezone=UTC&start_date=${day(start)}&end_date=${day(start + (hours + 1) * 3.6e6)}`);
+  const j = await getWeather(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=${names}&models=ncep_hrrr_conus&wind_speed_unit=ms&timezone=UTC&start_date=${day(start)}&end_date=${day(start + (hours + 1) * 3.6e6)}`);
   if (j.utc_offset_seconds) return null; // the times must be in UTC
-  const at = j.hourly.time.map(t => Date.parse(`${t}Z`)), first = Math.floor(start / 3.6e6) * 3.6e6, a = at.indexOf(first), cut = k => j.hourly[k].slice(a, a + hours);
+  const at = j.hourly.time.map(t => Date.parse(/(Z|[+-]\d\d:\d\d)$/.test(t) ? t : `${t}Z`)), first = Math.floor(start / 3.6e6) * 3.6e6, a = at.indexOf(first), cut = k => j.hourly[k].slice(a, a + hours);
   for (let i = 0; i < hours; i++) if (a < 0 || at[a + i] !== first + i * 3.6e6) return null; // an hour is missing, repeated or out of order
   if (names.some(k => j.hourly[k]?.length !== at.length)) return null;
   return { speed: cut(names[0]), direction: cut(names[1]), gust: cut(names[2]), temp: cut(names[3]), rh: cut(names[4]), rain: cut(names[5]), hour: at.slice(a, a + hours).map(t => (new Date(t).getUTCHours() + 0.5 + lon / 15 + 24) % 24) };
@@ -214,15 +223,16 @@ async function showNow(name, polygons, mapped, note, origin) {
   const from = age < 24 ? mapped : Date.now(); // the page lets only NIFC maps be older
   say("Getting the wind forecast");
   let weather;
-  try { weather = await openMeteo(g.lat, g.lon, from, 24); } catch { if (id === job) say("The wind forecast did not load. Try again in a minute."); return; }
+  try { weather = await openMeteo(g.lat, g.lon, from, 24); } catch { if (id === job) { say("The wind forecast did not load. Try again in a minute."); asked = null; } return; }
   if (id !== job) return;
   if (!weather || !weatherComplete(weather)) return say("No forecast. The wind forecast has missing hours for this time.");
   say(`${note} The forecast covers ${when(from)} to ${when(from + 24 * HOUR)}.`.trim());
-  await show({ key: made, name, polygons, mapped, note, origin, from, hours: 24, growth, weather }, id);
+  await show({ assumed: source() === "own" && !$("bb-mapped").value, key: made, name, polygons, mapped, note, origin, from, hours: 24, growth, weather }, id);
 }
 let current;
 /** Growth and map time belong to one fire, so they open only when that fire is loaded. */
-const fields = on => { $("bb-growth").disabled = $("bb-mapped").disabled = !on; };
+let open = false;
+const fields = on => { open = on; $("bb-growth").disabled = $("bb-mapped").disabled = !on; };
 const mapTime = f => f.properties.poly_PolygonDateTime; // maps without it, or with a future one, are left out
 const usable = f => { const t = mapTime(f); return Number.isFinite(t) && t <= Date.now() && Date.now() - t < 7 * 24 * HOUR; };
 async function loadLive() {
@@ -240,29 +250,30 @@ async function loadLive() {
   }
   fields(current.length > 0);
   if (!current.length) return say("NIFC shows no open fire with a map from the last 7 days.");
-  openLive();
+  restart();
 }
 function openLive() {
-  if (badEntry()) return clear(UNFINISHED);
   const f = current[+$("bb-now").value], t = mapTime(f), hours = (Date.now() - t) / HOUR;
   const note = hours >= 24 ? `Old map, from ${when(t)}. The fire has probably changed since. This shows today's weather on the old outline, which was never tested.` : `Mapped ${when(t)}.`;
   showNow(f.properties.poly_IncidentName, polygonsOf(f.geometry), t, note, "NIFC");
 }
-$("bb-now").onchange = () => { $("bb-growth").value = ""; unfinished = false; openLive(); };
+$("bb-now").onchange = () => { $("bb-growth").value = ""; restart(); };
 const own = () => { const v = $("bb-mapped").value; return v ? Date.parse(`${v}Z`) : Date.now(); }; // the field is in UTC, so no hour is missing or doubled when the clocks change
-$("bb-growth").onchange = () => { if (source() === "live" && current?.length) openLive(); else if (file) openOwn(); }; // both check the age of the map again
-$("bb-mapped").onchange = () => { if (file) openOwn(); };
-let file = null, unfinished = false;
+let file = null;
 const UNFINISHED = "Complete the growth or the map time, or empty the field.";
-// A half-typed date or number reads as empty, and the browser sends no change event for it. So look after each key.
-for (const k of ["bb-growth", "bb-mapped"]) for (const e of ["input", "keyup", "blur"]) $(k).addEventListener(e, () => {
-  const bad = badEntry();
-  if (bad && !unfinished) clear(UNFINISHED);
-  if (!bad && unfinished) $("bb-growth").onchange();
-  unfinished = bad;
-});
+let asked = null; // the state of the fields for which the last forecast was asked
+/** One rule for both fields: after any event, a forecast that does not belong to the fields goes away, and a new one is asked for.
+ *  A half-typed date or number reads as empty, and the browser does not always send a change event, so this looks at the fields themselves. */
+function sync() {
+  if (source() === "replay" || !open) return; // no fire is loaded
+  const now = badEntry() ? "unfinished" : key();
+  if (now === asked) return;
+  asked = now;
+  if (now === "unfinished") clear(UNFINISHED); else if (source() === "live") openLive(); else openOwn();
+}
+const restart = () => { asked = null; sync(); };
+for (const k of ["bb-growth", "bb-mapped"]) for (const e of ["input", "change", "keyup", "blur"]) $(k).addEventListener(e, sync);
 function openOwn() {
-  if (badEntry()) return clear(UNFINISHED);
   const t = own(), age = (Date.now() - t) / HOUR;
   if (!(age >= 0 && age < 24)) return clear("The map time must be in the last 24 hours.");
   return showNow(file.name, file.polygons, t, $("bb-mapped").value ? "" : "No map time is given, so the forecast starts now. Enter the time if the map is older.", "the user's own file");
@@ -273,22 +284,20 @@ $("bb-file").onchange = async e => {
   fileNo++;
   fields(false);
   $("bb-growth").value = $("bb-mapped").value = "";
-  unfinished = false;
   if (!f) return;
   try { const polygons = polygonsOf(JSON.parse(await f.text())); if (id !== job) return; file = { name: f.name.replace(/\.[^.]*$/, ""), polygons }; } catch (err) { if (id === job) say(err instanceof SyntaxError ? "This file is not GeoJSON." : err.message); return; }
   fields(true);
-  openOwn();
+  restart();
 };
 
 document.querySelectorAll("[name=bb-src]").forEach(r => { r.onchange = () => {
   const v = r.value;
+  fields(false); // first, because hiding a field makes the browser send a blur event
   for (const k of ["replay", "live", "own"]) $(`bb-${k}`).hidden = k !== v;
   $("bb-growrow").hidden = v === "replay";
-  fields(false);
   revealed = false;
   file = null;
   $("bb-growth").value = $("bb-file").value = $("bb-mapped").value = "";
-  unfinished = false;
   clear();
   if (v === "replay") fire && fire.at === +$("bb-fire").value ? openStep() : pickFire();
   if (v === "live") { const p = loadLive(), id = job; p.catch(() => { if (id === job) say("The national fire map did not load. Try again in a minute."); }); }
@@ -315,7 +324,7 @@ $("bb-png").onclick = () => {
   x.drawImage(canvas, 0, 0);
   x.fillStyle = "#14191c"; x.font = "500 26px Barlow, Arial, sans-serif";
   x.fillText(`${name || "Fire"}: chance of being inside a later map, ${utc(from)} to ${utc(from + 24 * HOUR)}`, 20, W + 40, W - 40);
-  x.font = "400 22px Barlow, Arial, sans-serif"; const lines = [`Gray: mapped ${utc(mapped)}. Growth: ${growthText(view)}.${old ? " OLD MAP, never tested." : ""} Orange: 1, 2, 5, 10, 20% and more.${view.next ? ` Blue: added on the map of ${utc(view.nextTime)}.` : ""}`, SOURCE, `Weather: NOAA HRRR, Open-Meteo.com, CC BY 4.0, https://open-meteo.com/en/licence, changed. Background: USGS. Perimeter: ${origin}.`];
+  x.font = "400 22px Barlow, Arial, sans-serif"; const lines = [`Gray: ${view.assumed ? "map time not given, assumed" : "mapped"} ${utc(mapped)}. Growth: ${growthText(view)}.${old ? " OLD MAP, never tested." : ""} Orange: 1, 2, 5, 10, 20% and more.${view.next ? ` Blue: added on the map of ${utc(view.nextTime)}.` : ""}`, SOURCE, `Weather: NOAA HRRR, Open-Meteo.com, CC BY 4.0, https://open-meteo.com/en/licence, changed. Background: USGS. Perimeter: ${origin}.`];
   lines.forEach((t, i) => x.fillText(t, 20, W + 76 + 34 * i, W - 40));
   c.toBlob(b => save(b, "png", name));
 };

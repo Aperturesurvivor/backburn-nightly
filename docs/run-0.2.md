@@ -101,7 +101,7 @@ Distance with the last growth, turned into a percentage, is already a strong met
 
 ## After the independent review
 
-A second independent review on 2026-12-31 reproduced the locked scores. It asked for a smaller claim and for repairs. Versions 0.2.1 to 0.2.5 have the repairs, after more reviews. The method, the model, the data and the scores did not change, and the lock still holds.
+A second independent review on 2026-12-31 reproduced the locked scores. It asked for a smaller claim and for repairs. Versions 0.2.1 to 0.2.6 have the repairs, after more reviews. The method, the model, the data and the scores did not change, and the lock still holds.
 
 - **"Existed then" is weaker than it sounds.** The record above says that the forecast uses only what existed when the map was saved. That rests on the save times in the NIFC layer and on the start times of the weather runs. The review found no scored pair with a later shape. It did find rows of the layer, outside the test, where a shape did not match its save time, and NIFC says that a map can take up to 15 minutes to appear. So the exact public time of each input is not proven. Two test maps were saved about 90 minutes after their last weather run started. Without those two fires the lead over distance alone is +0.058.
 - **The score mixes fires.** Average precision over all fires also compares cells of different maps. Inside single maps the mean lead over distance is +0.014.

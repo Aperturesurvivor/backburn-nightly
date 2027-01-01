@@ -1,4 +1,4 @@
-// Backburn Nightly 0.2.5: the chance that each cell around a mapped fire is inside a later mapped perimeter, about a day on.
+// Backburn Nightly 0.2.6: the chance that each cell around a mapped fire is inside a later mapped perimeter, about a day on.
 // The same method as src/backburn_nightly/core.py. It has no dependencies and runs in a browser or in Node.
 export const SIZE = 128;
 const RAD = Math.PI / 180, R = 6371008.8;
