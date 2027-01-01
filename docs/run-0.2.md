@@ -2,12 +2,12 @@
 
 > **Correction, 2026-12-31, after the independent reviews.** The locked scores below were reproduced. Some words are too strong, and they stay here because they were written before the test:
 > - "Uses only what existed then" and "at most 0.5% of the test hours": we have recorded save times and the start times of weather runs. Public times are not on record. The delay of each weather run is unknown.
-> - "The next map" is the map nearest to 24 hours later, from 18 to 30. Other maps can come first. The middle time from the save to that map was 18.2 hours.
+> - "The next map" is the eligible map nearest to 24 hours later, from 18 to 30. Other maps can come first. The middle time from the save to that map was 18.2 hours.
 > - "Does as well" and "adds nothing measurable" mean only that this test found no difference. It does not prove that the methods are equal.
 > - The last growth comes from a map 12 to 60 hours earlier.
 > - "One saved version for each fire and day" is wrong. The test layer has more than one saved version for some fires and days (29 cases in the test starts).
 > - "The later analysis" for 2022 and 2023 is a stitched series of short HRRR forecasts.
-> - "Distance and growth" uses the last growth divided by the square root of the fire's area, so it does use the size of the fire.
+> - "Distance and growth" uses the last growth divided by four times the square root of the fire's area, so it does use the size of the fire.
 > - "Pairs that grew by 3% or more" means pairs with at least 5 added cells and additions of at least 3% of the starting count (236 pairs).
 > - "Burned" in the files that are locked, and in what they print, means "inside the later map". The maps do not show when ground burned.
 > - Average precision is pooled: one ranking of all cells outside the starting maps. Each cell is weighted by one over the number of map pairs of its fire. The edges of the percentage bands are approximate.
@@ -101,7 +101,7 @@ Distance with the last growth, turned into a percentage, is already a strong met
 
 ## After the independent review
 
-A second independent review on 2026-12-31 reproduced the locked scores. It asked for a smaller claim and for repairs. Versions 0.2.1 to 0.2.3 have the repairs, after two more reviews. The method, the model, the data and the scores did not change, and the lock still holds.
+A second independent review on 2026-12-31 reproduced the locked scores. It asked for a smaller claim and for repairs. Versions 0.2.1 to 0.2.4 have the repairs, after more reviews. The method, the model, the data and the scores did not change, and the lock still holds.
 
 - **"Existed then" is weaker than it sounds.** The record above says that the forecast uses only what existed when the map was saved. That rests on the save times in the NIFC layer and on the start times of the weather runs. The review found no scored pair with a later shape. It did find rows of the layer, outside the test, where a shape did not match its save time, and NIFC says that a map can take up to 15 minutes to appear. So the exact public time of each input is not proven. Two test maps were saved about 90 minutes after their last weather run started. Without those two fires the lead over distance alone is +0.058.
 - **The score mixes fires.** Average precision over all fires also compares cells of different maps. Inside single maps the mean lead over distance is +0.014.

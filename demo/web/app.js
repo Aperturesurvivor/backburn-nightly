@@ -9,12 +9,12 @@ const ACRES = 2.4710538, STEPS = [0.01, 0.02, 0.05, 0.1, 0.2], COLORS = ["#fbd9b
 const canvas = $("bb-canvas"), ctx = canvas.getContext("2d"), W = canvas.width;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const getJson = async (url, opt) => { const r = await fetch(url, opt); if (!r.ok) throw new Error(`${r.status}`); return r.json(); };
-const acres = ha => { const a = ha * ACRES; return a < 1 ? "under 1 acre" : `${Number(a.toPrecision(a < 100 ? 2 : 3)).toLocaleString("en-US")} acres`; };
+const acres = ha => { const a = ha * ACRES; return a === 0 ? "0 acres" : a < 1 ? "under 1 acre" : `${Number(a.toPrecision(a < 100 ? 2 : 3)).toLocaleString("en-US")} acres`; };
 const when = ms => `${new Date(ms).toLocaleString("en-US", { timeZone: "UTC", year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} UTC`;
 
 const title = n => (n || "No name").trim().toLowerCase().replace(/(^|[ -])[a-z]/g, c => c.toUpperCase());
 
-const HOUR = 3.6e6, SOURCE = "Backburn Nightly 0.2.3, a research forecast. Do not use it for evacuation decisions.";
+const HOUR = 3.6e6, SOURCE = "Backburn Nightly 0.2.4, a research forecast. Do not use it for evacuation decisions.";
 // `job` counts requests. An answer that belongs to an older request is thrown away, so the map, the menus and the saved files always agree.
 /** The state of every control that shapes a forecast. A forecast keeps the key it was made with, and only a forecast with the present key can be shown or saved. */
 const badEntry = () => [$("bb-growth"), $("bb-mapped")].some(e => e.offsetParent && e.validity.badInput); // typed, but not a full number or date
@@ -131,12 +131,12 @@ async function openMeteo(lat, lon, start, hours) {
 }
 const compass = w => ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"][Math.round((Math.atan2(-w.u, -w.v) * 180 / Math.PI + 360) % 360 / 45) % 8];
 
-/** `input`: polygons, growth (hectares a day or null), weather, from (time of the map) and, for replays, exact cells and the next map. */
+/** `input`: polygons, growth (hectares a day or null), weather, from (time of the map) and, for replays, exact cells and the later map. */
 async function show(input, id) {
   if (!model) return clear("Loading");
   const { polygons, growth, weather } = input, g = input.grid ?? gridFor(polygons), r = input.mask ? input : rasterise(polygons, g);
   if (!r.mask.some(Boolean)) return clear("This perimeter is too small. Backburn needs a fire that fills at least one 125 m cell.");
-  if (!input.mask && !areaIsClear(polygons)) return clear("The outline of this perimeter crosses itself, so its area is not clear. Repair the file first.");
+  if (!input.mask && !areaIsClear(polygons)) return clear("The area of this outline is not clear, probably because the outline crosses itself. Repair the file first.");
   const w = weatherSummary(weather), f = forecast(model, { mask: r.mask, hectares: r.hectares, cell: g.cell, growth, weather: w });
   if (![f.expectedHectares, w.wind, w.gustMax, w.rhMin].every(Number.isFinite)) return clear("No forecast. The weather or the perimeter has a value that cannot be used.");
   if (id !== job) return;
@@ -225,6 +225,7 @@ const usable = f => { const t = mapTime(f); return Number.isFinite(t) && t <= Da
 async function loadLive() {
   const sel = $("bb-now"), id = clear();
   if (!current) {
+    $("bb-growth").disabled = true; // nothing to type for until the list is here
     sel.replaceChildren();
     say("Loading the current fires");
     const q = new URLSearchParams({ where: "attr_IncidentTypeCategory='WF' OR attr_IncidentTypeCategory IS NULL", outFields: "poly_IncidentName,poly_GISAcres,poly_PolygonDateTime,poly_DateCurrent,attr_POOState,attr_PercentContained", orderByFields: "poly_DateCurrent DESC", outSR: 4326, geometryPrecision: 5, maxAllowableOffset: 0.0003, resultRecordCount: 200, f: "geojson" });
@@ -234,6 +235,7 @@ async function loadLive() {
     current = j.features.filter(f => f.geometry && !["US-AK", "US-HI"].includes(f.properties.attr_POOState) && f.properties.attr_PercentContained !== 100 && usable(f)).sort((a, b) => mapTime(b) - mapTime(a));
     sel.replaceChildren(...current.map((f, i) => new Option(`${title(f.properties.poly_IncidentName)}, ${(f.properties.attr_POOState || "").slice(3)}: ${Math.round(f.properties.poly_GISAcres || 0).toLocaleString("en-US")} acres`, i)));
   }
+  $("bb-growth").disabled = false;
   if (!current.length) return say("NIFC shows no open fire with a map from the last 7 days.");
   openLive();
 }
@@ -244,7 +246,7 @@ function openLive() {
   showNow(f.properties.poly_IncidentName, polygonsOf(f.geometry), t, note, "NIFC");
 }
 $("bb-now").onchange = () => { $("bb-growth").value = ""; unfinished = false; openLive(); };
-const own = () => { const v = $("bb-mapped").value; return v ? Date.parse(v) : Date.now(); };
+const own = () => { const v = $("bb-mapped").value; return v ? Date.parse(`${v}Z`) : Date.now(); }; // the field is in UTC, so no hour is missing or doubled when the clocks change
 $("bb-growth").onchange = () => { if (source() === "live" && current?.length) openLive(); else if (file) openOwn(); }; // both check the age of the map again
 $("bb-mapped").onchange = () => { if (file) openOwn(); };
 let file = null, unfinished = false;
@@ -277,6 +279,7 @@ document.querySelectorAll("[name=bb-src]").forEach(r => { r.onchange = () => {
   const v = r.value;
   for (const k of ["replay", "live", "own"]) $(`bb-${k}`).hidden = k !== v;
   $("bb-growrow").hidden = v === "replay";
+  $("bb-growth").disabled = false;
   revealed = false;
   file = null;
   $("bb-growth").value = $("bb-file").value = $("bb-mapped").value = "";
@@ -290,13 +293,13 @@ document.querySelectorAll("[name=bb-src]").forEach(r => { r.onchange = () => {
 /* files */
 function save(blob, ext, name = view.name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `backburn-${(name || "fire").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.${ext}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 const ready = () => view && !badEntry() && view.key === key() || (clear("The choices changed. Choose the fire again."), false);
-const growthText = v => v.growth == null ? "not known" : `${+(v.growth * ACRES).toFixed(1)} acres per day`;
+const growthText = v => v.growth == null ? "not known" : `${+(v.growth * ACRES).toPrecision(3)} acres per day`;
 const utc = ms => new Date(ms).toISOString().slice(0, 16).replace("T", " ") + " UTC";
 $("bb-save").onclick = () => {
   if (!ready()) return;
   const { f, g, mask } = view, features = [];
   for (let i = 0; i < f.p.length; i++) if (!mask[i] && f.p[i] >= 0.01) { const c = i % SIZE, r = Math.floor(i / SIZE), q = [[c, r + 1], [c + 1, r + 1], [c + 1, r], [c, r], [c, r + 1]].map(p => toLonLat(g, p).map(v => +v.toFixed(5))); features.push({ type: "Feature", properties: { chance: +f.p[i].toFixed(3) }, geometry: { type: "Polygon", coordinates: [q] } }); }
-  save(new Blob([JSON.stringify({ type: "FeatureCollection", properties: { source: SOURCE, fire: view.name, from: new Date(view.from).toISOString(), to: new Date(view.from + 24 * HOUR).toISOString(), mapped: new Date(view.mapped).toISOString(), ...(view.note && { note: view.note }), growth: growthText(view), least_chance: 0.01, cells_saved: features.length, data: `Weather: NOAA HRRR through Open-Meteo.com, CC BY 4.0, https://open-meteo.com/en/licence, changed into fire weather numbers. Perimeter: ${view.origin}.` }, features })], { type: "application/geo+json" }), "geojson");
+  save(new Blob([JSON.stringify({ type: "FeatureCollection", properties: { source: SOURCE, fire: view.name, from: new Date(view.from).toISOString(), to: new Date(view.from + 24 * HOUR).toISOString(), mapped: new Date(view.mapped).toISOString(), ...(view.note && { note: view.note }), growth_acres_per_day: view.growth == null ? null : +(view.growth * ACRES).toPrecision(6), least_chance: 0.01, cells_saved: features.length, data: `Weather: NOAA HRRR through Open-Meteo.com, CC BY 4.0, https://open-meteo.com/en/licence, changed into fire weather numbers. Perimeter: ${view.origin}.` }, features })], { type: "application/geo+json" }), "geojson");
 };
 $("bb-png").onclick = () => {
   if (!ready()) return;

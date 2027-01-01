@@ -45,12 +45,13 @@ def wx(u, gap=False, short=False, drop=None, twice=None):
         sun = (t.hour + 0.5 - 115 / 15) % 24
         for k, v in V.items():
             h.setdefault(k, []).append(None if gap and k == "wind_direction_10m" and 10 < sun < 20 else v)
-    first = h["time"].index(dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:00"))
-    for v in h.values():  # one hour missing, or one hour given twice
-        if drop is not None:
-            del v[first + drop]
-        if twice is not None:
-            v[first + twice + 1] = v[first + twice]
+    if drop is not None or twice is not None:  # one hour missing, or one hour given twice
+        first = h["time"].index(dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:00"))
+        for v in h.values():
+            if drop is not None:
+                del v[first + drop]
+            else:
+                v[first + twice + 1] = v[first + twice]
     return json.dumps({"hourly": h})
 
 
@@ -70,7 +71,7 @@ def ex(pg):
     p = j["properties"]
     return dict(
         file=d.value.suggested_filename,
-        **{k: v for k, v in p.items() if k in ("fire", "from", "to", "mapped", "growth", "cells_saved")},
+        **{k: v for k, v in p.items() if k in ("fire", "from", "to", "mapped", "growth_acres_per_day", "cells_saved")},
         n=len(j["features"]),
     )
 
@@ -91,7 +92,7 @@ with sync_playwright() as p:
     cfg = {}
 
     def page(hold=None):
-        pg = b.new_page(viewport=dict(width=1440, height=1000))
+        pg = b.new_page(viewport=dict(width=1440, height=1000), timezone_id="America/Los_Angeles")
         pg.errs = []
         pg.held = []
         pg.on("pageerror", lambda e: pg.errs.append(str(e)))
@@ -146,7 +147,7 @@ with sync_playwright() as p:
     ok("own", a["fire"] == "One", a)
     now = dt.datetime.now(dt.timezone.utc)
     print("  mapped type", pg.get_attribute("#bb-mapped", "type"), "tz", pg.evaluate("Intl.DateTimeFormat().resolvedOptions().timeZone"))
-    loc = lambda h: (dt.datetime.now() - dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M")
+    loc = lambda h: (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M")  # the field is in UTC
     pg.fill("#bb-mapped", loc(20))
     pg.eval_on_selector("#bb-mapped", "e=>e.blur()")
     ready(pg)
@@ -219,11 +220,11 @@ with sync_playwright() as p:
         if field == "#bb-growth":
             pg.fill(field, "")
             ready(pg)
-            ok("emptied again", ex(pg)["growth"] == "not known")
+            ok("emptied again", ex(pg)["growth_acres_per_day"] is None)
             pg.fill(field, "111")
             pg.keyboard.press("Tab")
             ready(pg)
-            ok("growth in the file", ex(pg)["growth"] == "111 acres per day")
+            ok("growth in the file", ex(pg)["growth_acres_per_day"] == 111)
             pg.fill(field, "")
             pg.keyboard.press("Tab")
     pg.set_input_files("#bb-file", F("Next", box()))
@@ -247,6 +248,27 @@ with sync_playwright() as p:
     ready(pg)
     ok("old map warning", "never tested" in st(pg) and ex(pg)["from"] > ex(pg)["mapped"], st(pg))
     pg.close()
+    pg = page()  # typing while the national list loads
+    late = []
+    pg.route("**/services3.arcgis.com/**", lambda r: late.append(r))
+    pg.check("[name=bb-src][value=live]", force=True)
+    pg.wait_for_timeout(300)
+    ok("growth waits for the list", pg.is_disabled("#bb-growth"))
+    late[0].fulfill(body=body, content_type="application/json", headers={"access-control-allow-origin": "*"})
+    ready(pg)
+    ok("growth opens with the list", not pg.is_disabled("#bb-growth") and ex(pg)["fire"] == "Good")
+    pg.close()
+    for clock, typed, want in (("2026-11-01T09:45:00Z", "2026-11-01T09:30", "2026-11-01T09:30:00.000Z"), ("2026-03-08T12:00:00Z", "2026-03-08T10:30", "2026-03-08T10:30:00.000Z")):
+        pg = page()  # the nights when the clocks change
+        pg.evaluate("t=>{const d=Date.parse(t)-Date.now(),n=Date.now.bind(Date);Date.now=()=>n()+d}", clock)
+        pg.check("[name=bb-src][value=own]", force=True)
+        pg.set_input_files("#bb-file", F("Clock", box()))
+        ready(pg)
+        pg.fill("#bb-mapped", typed)
+        pg.eval_on_selector("#bb-mapped", "e=>e.blur()")
+        ready(pg)
+        ok("clock change", ex(pg)["from"] == want, ex(pg)["from"])
+        pg.close()
     pg = page()  # a later map with no added cell
     for i, f in enumerate(json.loads((HERE / "data" / "fires.json").read_text())):
         if f["name"] == "Bear Trap":

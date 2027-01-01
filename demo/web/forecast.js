@@ -1,4 +1,4 @@
-// Backburn Nightly 0.2.3: the chance that each cell around a mapped fire is inside a later mapped perimeter, about a day on.
+// Backburn Nightly 0.2.4: the chance that each cell around a mapped fire is inside a later mapped perimeter, about a day on.
 // The same method as src/backburn_nightly/core.py. It has no dependencies and runs in a browser or in Node.
 export const SIZE = 128;
 const RAD = Math.PI / 180, R = 6371008.8;
@@ -77,8 +77,8 @@ export function weatherSummary(w) {
 }
 /** A new forecast needs every value of all 24 hours. The same rule as in api.py. */
 export const weatherComplete = w => [w.speed, w.direction, w.gust, w.temp, w.rh, w.rain, w.hour].every(a => a.length === 24 && a.every(Number.isFinite));
-/** True when no outline crosses itself. The area from the outline must agree with the area that is really enclosed, measured along 2,048 lines.
- *  Real fire maps agree within 0.002%. The same rule as check_outlines() in api.py. */
+/** True when no outline crosses itself. The area from the outline must agree with the area that is really enclosed, measured along 2,048 lines, or 32,768 when that is not enough.
+ *  The fire maps of 2026 agree within 0.01%. The same rule as check_outlines() in api.py. */
 export function areaIsClear(polygons, rows = 2048) {
   let wrong = 0, total = 0;
   for (const rings of polygons) {
@@ -97,7 +97,7 @@ export function areaIsClear(polygons, rows = 2048) {
     wrong += Math.abs(outline - inside);
     total += inside;
   }
-  return total > 0 && wrong <= 0.001 * total;
+  return total > 0 && (wrong <= 0.001 * total || (rows < 32768 && wrong < 0.01 * total && areaIsClear(polygons, 32768)));
 }
 
 /** The chance that each cell is inside a later mapped perimeter, about 24 hours after this map. `growth` is the recent growth in hectares a day, or null when it is not known. */

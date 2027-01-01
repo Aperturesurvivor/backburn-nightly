@@ -75,7 +75,7 @@ def test_crossed_outline_is_refused():
     skew = [[[-115.02, 44.98], [-114.98, 45.02], [-114.98, 44.98], [-115.02, y], [-115.02, 44.98]] for y in (44.99, 44.984)]
     hole = [box(-115.03, 44.98, -114.97, 45.02), box(-114.975, 44.99, -114.96, 45.0)]  # a hole that leaves the outline
     for bad in (bow["coordinates"], skew[:1], skew[1:], hole):
-        with pytest.raises(ValueError, match="crosses itself"):
+        with pytest.raises(ValueError, match="area of this outline"):
             forecast(dict(type="Polygon", coordinates=bad), weather=wind(0))
 
 
@@ -106,7 +106,7 @@ def test_every_hour_must_be_there_once(monkeypatch):
         use(change)
         with pytest.raises(RuntimeError, match="hour is missing"):
             forecast(FIRE, 111, now)
-    for empty in (b'{"hourly": {"time": []}}', b'{"hourly": {}}'):
+    for empty in (b'{"hourly": {"time": []}}', b'{"hourly": {}}', b'{}', b'{"hourly": {"time": [null]}}'):
         monkeypatch.setattr("urllib.request.urlopen", lambda *a, **b: io.BytesIO(empty))
         with pytest.raises(RuntimeError):
             forecast(FIRE, 111, now)
@@ -154,3 +154,24 @@ def test_page_gives_the_same_forecast(tmp_path):
         assert ((q == 1) == (mask == 1)).all()
         assert np.quantile(np.abs(q - p), 0.99) < 1e-4  # cells with two equally near edge cells may differ
         assert q[mask == 0].sum() == pytest.approx(p[mask == 0].sum(), rel=0.002)
+
+
+def test_a_thin_valid_fire_is_not_refused():
+    # Straight edges that lie between two of the 2,048 lines: the finer count must settle it.
+    n, x0 = 12, -115.02
+    top = [[x0 + 0.04 * i / n, 45.0 + 0.00002 * (i % 2)] for i in range(n + 1)]
+    forecast(dict(type="Polygon", coordinates=[top + [[x0 + 0.04, 44.985], [x0, 44.985], top[0]]]), weather=wind(0))
+
+
+def test_command_line_needs_a_time_zone(tmp_path):
+    from backburn_nightly.cli import main
+    (tmp_path / "fire.geojson").write_text(json.dumps(FIRE))
+    with pytest.raises(SystemExit, match="time zone"):
+        main([str(tmp_path / "fire.geojson"), "--mapped", dt.datetime.now().isoformat(timespec="minutes")])
+
+
+def test_file_keeps_its_own_facts():
+    r = forecast(FIRE, weather=wind(90.0))
+    now = dt.datetime.now(dt.timezone.utc)
+    p = json.loads(json.dumps(to_geojson(*r, mapped=now, source="other", cells_saved=-1)))["properties"]
+    assert "evacuation" in p["source"] and p["cells_saved"] > 0 and p["mapped"].endswith("+00:00")

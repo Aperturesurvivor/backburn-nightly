@@ -18,9 +18,15 @@ def hrrr(lat, lon, start=None, hours=24):
     q = dict(latitude=round(lat, 3), longitude=round(lon, 3), hourly=",".join(V), models="ncep_hrrr_conus", wind_speed_unit="ms", timezone="UTC",
              start_date=a.date(), end_date=(a + dt.timedelta(hours=hours + 1)).date())
     with urllib.request.urlopen("https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode(q), timeout=60) as r:
-        h = json.load(r)["hourly"]
+        j = json.load(r)
     bad = RuntimeError("The HRRR forecast does not cover this time, or an hour is missing.")
-    t = [dt.datetime.fromisoformat(x).replace(tzinfo=dt.timezone.utc) for x in h.get("time", [])]
+    try:
+        h = j["hourly"]
+        t = [dt.datetime.fromisoformat(x).replace(tzinfo=dt.timezone.utc) for x in h["time"]]
+    except (KeyError, TypeError, ValueError):
+        raise bad from None
+    if j.get("utc_offset_seconds"):
+        raise bad
     s = t.index(a) if a in t else -1
     if s < 0 or t[s:s + hours] != [a + dt.timedelta(hours=i) for i in range(hours)] or any(len(h.get(v) or []) != len(t) for v in V):
         raise bad  # an hour is missing, repeated or out of order

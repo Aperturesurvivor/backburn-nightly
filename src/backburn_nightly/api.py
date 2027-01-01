@@ -9,12 +9,12 @@ import numpy as np
 from . import core
 
 WARN = "Research tool. Do not use it for evacuation decisions. Follow your county's alerts."
-CROSSED = "The outline of this perimeter crosses itself, so its area is not clear. Repair it first, for example with 'Fix geometries' in QGIS."
+CROSSED = "The area of this outline is not clear, probably because the outline crosses itself. Repair it first, for example with 'Fix geometries' in QGIS."
 
 
 def check_outlines(polygons, rows=2048):
-    """The area from the outline must agree with the area that is really enclosed, measured along 2,048 lines.
-    Real fire maps agree within 0.002%. An outline that crosses itself does not."""
+    """The area from the outline must agree with the area that is really enclosed, measured along 2,048 lines, or 32,768 when
+    that is not enough. The fire maps of 2026 agree within 0.01%. This finds a crossing that changes the area, and lets tiny ones pass."""
     wrong = total = 0.0
     for rings in polygons:
         rings = [np.vstack([r, r[:1]]) - np.asarray(rings[0][0]) for r in (np.asarray(r, "float64")[:, :2] for r in rings)]
@@ -32,6 +32,8 @@ def check_outlines(polygons, rows=2048):
         inside = (x[1::2] - x[::2]).sum() * h
         wrong += abs(outline - inside)
         total += inside
+    if rows < 32768 and 0.001 * total < wrong < 0.01 * total:
+        return check_outlines(polygons, 32768)
     if not total > 0 or wrong > 0.001 * total:
         raise ValueError(CROSSED)
 
@@ -84,9 +86,10 @@ def forecast(geojson, growth_acres=None, mapped=None, weather=None, model=None):
     return g, mask, p
 
 
-def to_geojson(grid, burned, chance, least=0.01, **about):
-    """The cells with a chance of `least` or more. Everything in `about`, such as the map time, goes into the properties of the file."""
-    out = core.to_geojson(grid, burned, chance, least)
-    out["properties"] = {"source": f"Backburn Nightly. {WARN}", "least_chance": least, "cells_saved": len(out["features"]),
-                         "data": "Weather, unless the user gave it: NOAA HRRR through Open-Meteo.com (https://open-meteo.com/en/licence, CC BY 4.0), changed into fire weather numbers. Perimeter: from the user.", **about}
+def to_geojson(g, mask, p, least=0.01, **about):
+    """The cells with a chance of `least` or more. Everything in `about`, such as mapped=..., goes into the properties of the file."""
+    out = core.to_geojson(g, mask, p, least)
+    about = {k: v.isoformat(timespec="minutes") if isinstance(v, dt.datetime) else v for k, v in about.items()}
+    out["properties"] = {**about, "source": f"Backburn Nightly. {WARN}", "least_chance": least, "cells_saved": len(out["features"]),
+                         "data": "Weather, unless the user gave it: NOAA HRRR through Open-Meteo.com (https://open-meteo.com/en/licence, CC BY 4.0), changed into fire weather numbers. Perimeter: from the user."}
     return out

@@ -27,7 +27,7 @@
       </div>
       <div id="bb-own" hidden>
         <label class="bb-field"><span>Fire perimeter, as GeoJSON in longitude and latitude</span><input id="bb-file" type="file" accept=".json,.geojson,application/geo+json,application/json"></label>
-        <label class="bb-field"><span>When was it mapped, in the time zone of your computer? Leave empty for now.</span><input id="bb-mapped" type="datetime-local"></label>
+        <label class="bb-field"><span>When was it mapped, in UTC? Leave empty for now.</span><input id="bb-mapped" type="datetime-local"></label>
         <p class="bb-note">The file stays on your device. The centre of the fire goes to Open-Meteo, for the wind, and the area around it goes to USGS, for the background map.</p>
       </div>
       <label class="bb-field" id="bb-growrow" hidden><span>Growth in acres per day, from the last maps. Leave empty if you do not know.</span><input id="bb-growth" type="number" min="0" step="any" inputmode="decimal"></label>
@@ -39,7 +39,7 @@
   </div>
   <section class="bb-track">
     <h2>Checked on 124 fires it had never seen</h2>
-    <p>Backburn learned from 390 fires of 2022 to 2025. The main tests and their pass bars were recorded before the first score. Then it was scored on 414 pairs of maps from 124 fires of 2026. The second map of a pair is the one nearest to 24 hours later, between 18 and 30. You can replay all of them above, including the bad forecasts.</p>
+    <p>Backburn learned from 390 fires of 2022 to 2025. The main tests and their pass bars were committed before the first recorded score. Then it was scored on 414 pairs of maps from 124 fires of 2026. The second map of a pair is the eligible one nearest to 24 hours later, between 18 and 30. You can replay all of them above, including the bad forecasts.</p>
     <div class="bb-two">
       <div><h3>Do the percentages hold?</h3>
         <table><thead><tr><th scope="col">Backburn said</th><th scope="col">Average forecast</th><th scope="col">Share inside the later map</th></tr></thead><tbody>
@@ -50,7 +50,7 @@
         <table><thead><tr><th scope="col">Method</th><th scope="col">Pooled average precision</th></tr></thead><tbody>
           <tr><th scope="row">Distance and size-adjusted growth, no weather</th><td>0.182</td></tr><tr class="own"><th scope="row">Backburn</th><td>0.168</td></tr><tr><th scope="row">Repeat the last growth</th><td>0.132</td></tr><tr><th scope="row">Distance to the fire, and nothing else</th><td>0.114</td></tr>
         </tbody></table>
-        <p class="bb-note">One ranking of all cells outside the starting maps. Each cell is weighted by the number of map pairs of its fire, so that a fire with many maps does not dominate. Higher is better, and 1 is perfect. Backburn ranks better than distance alone (95% interval of the lead: 0.019 to 0.090). We found no measurable difference from distance with size-adjusted growth. Inside single maps, Backburn leads both by 0.014 on average.</p></div>
+        <p class="bb-note">One ranking of all cells outside the starting maps. Each cell has a weight of one divided by the number of map pairs of its fire, so that a fire with many maps does not dominate. Higher is better, and 1 is perfect. Backburn ranks better than distance alone (95% interval of the lead: 0.019 to 0.090). We found no measurable difference from distance with size-adjusted growth. Inside single maps, Backburn leads both by 0.014 on average.</p></div>
     </div>
     <h3 class="bb-sub">What it cannot do</h3>
     <ul class="bb-list">
