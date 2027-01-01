@@ -14,7 +14,7 @@ const when = ms => `${new Date(ms).toLocaleString("en-US", { timeZone: "UTC", ye
 
 const title = n => (n || "No name").trim().toLowerCase().replace(/(^|[ -])[a-z]/g, c => c.toUpperCase());
 
-const HOUR = 3.6e6, SOURCE = "Backburn Nightly 0.2.4, a research forecast. Do not use it for evacuation decisions.";
+const HOUR = 3.6e6, SOURCE = "Backburn Nightly 0.2.5, a research forecast. Do not use it for evacuation decisions.";
 // `job` counts requests. An answer that belongs to an older request is thrown away, so the map, the menus and the saved files always agree.
 /** The state of every control that shapes a forecast. A forecast keeps the key it was made with, and only a forecast with the present key can be shown or saved. */
 const badEntry = () => [$("bb-growth"), $("bb-mapped")].some(e => e.offsetParent && e.validity.badInput); // typed, but not a full number or date
@@ -124,6 +124,7 @@ async function openMeteo(lat, lon, start, hours) {
   const names = ["wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "temperature_2m", "relative_humidity_2m", "precipitation"];
   const day = ms => new Date(ms).toISOString().slice(0, 10);
   const j = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=${names}&models=ncep_hrrr_conus&wind_speed_unit=ms&timezone=UTC&start_date=${day(start)}&end_date=${day(start + (hours + 1) * 3.6e6)}`);
+  if (j.utc_offset_seconds) return null; // the times must be in UTC
   const at = j.hourly.time.map(t => Date.parse(`${t}Z`)), first = Math.floor(start / 3.6e6) * 3.6e6, a = at.indexOf(first), cut = k => j.hourly[k].slice(a, a + hours);
   for (let i = 0; i < hours; i++) if (a < 0 || at[a + i] !== first + i * 3.6e6) return null; // an hour is missing, repeated or out of order
   if (names.some(k => j.hourly[k]?.length !== at.length)) return null;
@@ -220,12 +221,14 @@ async function showNow(name, polygons, mapped, note, origin) {
   await show({ key: made, name, polygons, mapped, note, origin, from, hours: 24, growth, weather }, id);
 }
 let current;
+/** Growth and map time belong to one fire, so they open only when that fire is loaded. */
+const fields = on => { $("bb-growth").disabled = $("bb-mapped").disabled = !on; };
 const mapTime = f => f.properties.poly_PolygonDateTime; // maps without it, or with a future one, are left out
 const usable = f => { const t = mapTime(f); return Number.isFinite(t) && t <= Date.now() && Date.now() - t < 7 * 24 * HOUR; };
 async function loadLive() {
   const sel = $("bb-now"), id = clear();
   if (!current) {
-    $("bb-growth").disabled = true; // nothing to type for until the list is here
+    fields(false);
     sel.replaceChildren();
     say("Loading the current fires");
     const q = new URLSearchParams({ where: "attr_IncidentTypeCategory='WF' OR attr_IncidentTypeCategory IS NULL", outFields: "poly_IncidentName,poly_GISAcres,poly_PolygonDateTime,poly_DateCurrent,attr_POOState,attr_PercentContained", orderByFields: "poly_DateCurrent DESC", outSR: 4326, geometryPrecision: 5, maxAllowableOffset: 0.0003, resultRecordCount: 200, f: "geojson" });
@@ -235,7 +238,7 @@ async function loadLive() {
     current = j.features.filter(f => f.geometry && !["US-AK", "US-HI"].includes(f.properties.attr_POOState) && f.properties.attr_PercentContained !== 100 && usable(f)).sort((a, b) => mapTime(b) - mapTime(a));
     sel.replaceChildren(...current.map((f, i) => new Option(`${title(f.properties.poly_IncidentName)}, ${(f.properties.attr_POOState || "").slice(3)}: ${Math.round(f.properties.poly_GISAcres || 0).toLocaleString("en-US")} acres`, i)));
   }
-  $("bb-growth").disabled = false;
+  fields(current.length > 0);
   if (!current.length) return say("NIFC shows no open fire with a map from the last 7 days.");
   openLive();
 }
@@ -262,16 +265,18 @@ function openOwn() {
   if (badEntry()) return clear(UNFINISHED);
   const t = own(), age = (Date.now() - t) / HOUR;
   if (!(age >= 0 && age < 24)) return clear("The map time must be in the last 24 hours.");
-  return showNow(file.name, file.polygons, t, "", "the user's own file");
+  return showNow(file.name, file.polygons, t, $("bb-mapped").value ? "" : "No map time is given, so the forecast starts now. Enter the time if the map is older.", "the user's own file");
 }
 $("bb-file").onchange = async e => {
   const f = e.target.files[0], id = clear();
   file = null;
   fileNo++;
+  fields(false);
   $("bb-growth").value = $("bb-mapped").value = "";
   unfinished = false;
   if (!f) return;
   try { const polygons = polygonsOf(JSON.parse(await f.text())); if (id !== job) return; file = { name: f.name.replace(/\.[^.]*$/, ""), polygons }; } catch (err) { if (id === job) say(err instanceof SyntaxError ? "This file is not GeoJSON." : err.message); return; }
+  fields(true);
   openOwn();
 };
 
@@ -279,7 +284,7 @@ document.querySelectorAll("[name=bb-src]").forEach(r => { r.onchange = () => {
   const v = r.value;
   for (const k of ["replay", "live", "own"]) $(`bb-${k}`).hidden = k !== v;
   $("bb-growrow").hidden = v === "replay";
-  $("bb-growth").disabled = false;
+  fields(false);
   revealed = false;
   file = null;
   $("bb-growth").value = $("bb-file").value = $("bb-mapped").value = "";
@@ -299,7 +304,7 @@ $("bb-save").onclick = () => {
   if (!ready()) return;
   const { f, g, mask } = view, features = [];
   for (let i = 0; i < f.p.length; i++) if (!mask[i] && f.p[i] >= 0.01) { const c = i % SIZE, r = Math.floor(i / SIZE), q = [[c, r + 1], [c + 1, r + 1], [c + 1, r], [c, r], [c, r + 1]].map(p => toLonLat(g, p).map(v => +v.toFixed(5))); features.push({ type: "Feature", properties: { chance: +f.p[i].toFixed(3) }, geometry: { type: "Polygon", coordinates: [q] } }); }
-  save(new Blob([JSON.stringify({ type: "FeatureCollection", properties: { source: SOURCE, fire: view.name, from: new Date(view.from).toISOString(), to: new Date(view.from + 24 * HOUR).toISOString(), mapped: new Date(view.mapped).toISOString(), ...(view.note && { note: view.note }), growth_acres_per_day: view.growth == null ? null : +(view.growth * ACRES).toPrecision(6), least_chance: 0.01, cells_saved: features.length, data: `Weather: NOAA HRRR through Open-Meteo.com, CC BY 4.0, https://open-meteo.com/en/licence, changed into fire weather numbers. Perimeter: ${view.origin}.` }, features })], { type: "application/geo+json" }), "geojson");
+  save(new Blob([JSON.stringify({ type: "FeatureCollection", properties: { source: SOURCE, fire: view.name, from: new Date(view.from).toISOString(), to: new Date(view.from + 24 * HOUR).toISOString(), mapped: new Date(view.mapped).toISOString(), ...(view.note && { note: view.note }), growth_acres_per_day: view.growth == null ? null : +(view.growth * ACRES).toPrecision(12), least_chance: 0.01, cells_saved: features.length, data: `Weather: NOAA HRRR through Open-Meteo.com, CC BY 4.0, https://open-meteo.com/en/licence, changed into fire weather numbers. Perimeter: ${view.origin}.` }, features })], { type: "application/geo+json" }), "geojson");
 };
 $("bb-png").onclick = () => {
   if (!ready()) return;
@@ -323,6 +328,7 @@ const controls = document.querySelectorAll(".bb-side input, .bb-side select, .bb
   [model, fires] = await Promise.all([getJson(new URL("model.json", BASE)), getJson(new URL("fires.json", BASE))]);
   $("bb-fire").replaceChildren(...fires.map((f, i) => new Option(`${f.name}, ${f.state}`, i)));
   controls.forEach(c => { c.disabled = false; });
+  fields(false);
   $("bb-fire").value = "0";
   file = null;
   await pickFire();

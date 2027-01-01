@@ -27,7 +27,7 @@
       </div>
       <div id="bb-own" hidden>
         <label class="bb-field"><span>Fire perimeter, as GeoJSON in longitude and latitude</span><input id="bb-file" type="file" accept=".json,.geojson,application/geo+json,application/json"></label>
-        <label class="bb-field"><span>When was it mapped, in UTC? Leave empty for now.</span><input id="bb-mapped" type="datetime-local"></label>
+        <label class="bb-field"><span>When was it mapped, in UTC? Open a file first. Empty means now.</span><input id="bb-mapped" type="datetime-local"></label>
         <p class="bb-note">The file stays on your device. The centre of the fire goes to Open-Meteo, for the wind, and the area around it goes to USGS, for the background map.</p>
       </div>
       <label class="bb-field" id="bb-growrow" hidden><span>Growth in acres per day, from the last maps. Leave empty if you do not know.</span><input id="bb-growth" type="number" min="0" step="any" inputmode="decimal"></label>

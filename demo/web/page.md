@@ -4,7 +4,7 @@
 
 **Research tool. Never use it for evacuation decisions. Send people to their county's alerts and to https://inciweb.wildfire.gov/. Ground without shading is not safe ground.**
 
-Backburn Nightly 0.2.4 takes a mapped perimeter of a US wildfire, its last growth if known, and the hourly HRRR forecast. It gives the chance that each cell around the fire is inside a later mapped perimeter, about a day on. It runs in the browser: replay the 124 test fires of 2026, open a recent NIFC perimeter, or load a GeoJSON perimeter.
+Backburn Nightly 0.2.5 takes a mapped perimeter of a US wildfire, its last growth if known, and the hourly HRRR forecast. It gives the chance that each cell around the fire is inside a later mapped perimeter, about a day on. It runs in the browser: replay the 124 test fires of 2026, open a recent NIFC perimeter, or load a GeoJSON perimeter.
 
 Test on 414 pairs of maps from 124 fires of 2026. The second map is the eligible one nearest to 24 hours later, between 18 and 30:
 

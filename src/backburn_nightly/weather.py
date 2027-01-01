@@ -22,13 +22,14 @@ def hrrr(lat, lon, start=None, hours=24):
     bad = RuntimeError("The HRRR forecast does not cover this time, or an hour is missing.")
     try:
         h = j["hourly"]
-        t = [dt.datetime.fromisoformat(x).replace(tzinfo=dt.timezone.utc) for x in h["time"]]
+        t = [dt.datetime.fromisoformat(x) for x in h["time"]]
+        t = [(x if x.tzinfo else x.replace(tzinfo=dt.timezone.utc)).astimezone(dt.timezone.utc) for x in t]
     except (KeyError, TypeError, ValueError):
         raise bad from None
     if j.get("utc_offset_seconds"):
         raise bad
     s = t.index(a) if a in t else -1
-    if s < 0 or t[s:s + hours] != [a + dt.timedelta(hours=i) for i in range(hours)] or any(len(h.get(v) or []) != len(t) for v in V):
+    if s < 0 or t[s:s + hours] != [a + dt.timedelta(hours=i) for i in range(hours)] or any(not isinstance(h.get(v), list) or len(h[v]) != len(t) for v in V):
         raise bad  # an hour is missing, repeated or out of order
     w = np.array([[np.nan if x is None else x for x in h[v]] for v in V], "float32")[:, s:s + hours]
     if not np.isfinite(w).all():
