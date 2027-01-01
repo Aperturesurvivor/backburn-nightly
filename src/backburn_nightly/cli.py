@@ -6,10 +6,8 @@ import json
 import sys
 from pathlib import Path
 
-from .api import forecast
-from .core import ACRES, to_geojson
-
-WARN = "Research tool. Do not use it for evacuation decisions. Follow your county's alerts."
+from .api import WARN, forecast, to_geojson
+from .core import ACRES
 
 
 def main(argv=None):
@@ -27,13 +25,13 @@ def main(argv=None):
         g, mask, p = forecast(json.loads(Path(a.perimeter).read_text()), a.growth, mapped)
     except (ValueError, RuntimeError, OSError) as e:
         sys.exit(f"No forecast: {e}")
-    out = to_geojson(g, mask, p)
-    out["properties"] = {"source": f"Backburn Nightly. {WARN}", "from": mapped.isoformat(timespec="minutes"), "to": (mapped + dt.timedelta(hours=24)).isoformat(timespec="minutes"),
-                         "data": "Weather: NOAA HRRR through Open-Meteo.com (https://open-meteo.com/en/licence, CC BY 4.0), changed into fire weather numbers. Perimeter: the user's own file.", "least_chance": 0.01, "cells_saved": len(out["features"])}
+    out = to_geojson(g, mask, p, **{"perimeter_file": Path(a.perimeter).name, "growth": "not known" if a.growth is None else f"{a.growth:g} acres per day",
+                                    "from": mapped.isoformat(timespec="minutes"), "to": (mapped + dt.timedelta(hours=24)).isoformat(timespec="minutes")})
     Path(a.out).write_text(json.dumps(out))
     ha, out = g.cell ** 2 / 1e4 * ACRES, mask == 0
-    print(f"Mapped tonight           {mask.sum() * ha:12,.0f} acres")
-    print(f"Expected new area        {p[out].sum() * ha:12,.0f} acres")
+    print(f"Starting map             {mask.sum() * ha:12,.0f} acres")
+    print(f"Expected added area      {p[out].sum() * ha:12,.0f} acres")
+    print("Areas are counted in grid cells.")
     for t in (0.01, 0.05, 0.1, 0.2):
         print(f"Chance of {t:4.0%} or more   {(p[out] >= t).sum() * ha:12,.0f} acres")
     print(f"Saved {a.out}\n{WARN}")

@@ -11,7 +11,7 @@
         <div class="bb-legend"><span>Chance of being inside a later map</span><ol id="bb-scale"></ol></div>
         <div class="bb-keys"><span><i class="k0"></i>Starting map</span><span id="bb-key1" hidden><i class="k1"></i>Added on the later map</span></div>
       </figcaption>
-      <p class="bb-note bb-credit">Weather: NOAA HRRR through <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://open-meteo.com/en/licence" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, changed). Perimeters: NIFC, or your file. Background: USGS.</p>
+      <p class="bb-note bb-credit">Weather: NOAA HRRR through <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://open-meteo.com/en/licence" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, changed). Perimeters: NIFC, or your file. Background: USGS. Added and shaded areas are counted in grid cells. The map draws the outlines, a little simplified.</p>
     </figure>
     <div class="bb-side">
       <div class="bb-seg" role="radiogroup" aria-label="Source of the fire">
@@ -27,7 +27,7 @@
       </div>
       <div id="bb-own" hidden>
         <label class="bb-field"><span>Fire perimeter, as GeoJSON in longitude and latitude</span><input id="bb-file" type="file" accept=".json,.geojson,application/geo+json,application/json"></label>
-        <label class="bb-field"><span>When was it mapped? Leave empty for now.</span><input id="bb-mapped" type="datetime-local"></label>
+        <label class="bb-field"><span>When was it mapped, in the time zone of your computer? Leave empty for now.</span><input id="bb-mapped" type="datetime-local"></label>
         <p class="bb-note">The file stays on your device. The centre of the fire goes to Open-Meteo, for the wind, and the area around it goes to USGS, for the background map.</p>
       </div>
       <label class="bb-field" id="bb-growrow" hidden><span>Growth in acres per day, from the last maps. Leave empty if you do not know.</span><input id="bb-growth" type="number" min="0" step="any" inputmode="decimal"></label>
@@ -45,20 +45,20 @@
         <table><thead><tr><th scope="col">Backburn said</th><th scope="col">Average forecast</th><th scope="col">Share inside the later map</th></tr></thead><tbody>
           <tr><th scope="row">1 to 2%</th><td>1.4%</td><td>1.7%</td></tr><tr><th scope="row">2 to 5%</th><td>3.1%</td><td>4.7%</td></tr><tr><th scope="row">5 to 10%</th><td>6.9%</td><td>9.3%</td></tr><tr><th scope="row">10 to 20%</th><td>13.9%</td><td>17.1%</td></tr><tr><th scope="row">20% or more</th><td>22.1%</td><td>26.1%</td></tr>
         </tbody></table>
-        <p class="bb-note">The forecasts were too low: the real shares were 1.2 to 1.5 times higher. The pass bar was half to twice. These are averages over all fires. One fire can be very different.</p></div>
+        <p class="bb-note">The forecasts were too low: the real shares were 1.2 to 1.5 times the forecasts. The pass bar was half to twice. These are averages over all fires, and the band edges are approximate. One fire can be very different.</p></div>
       <div><h3>Does it rank the right ground first?</h3>
-        <table><thead><tr><th scope="col">Method</th><th scope="col">Average precision</th></tr></thead><tbody>
-          <tr><th scope="row">Distance and last growth, no weather</th><td>0.182</td></tr><tr class="own"><th scope="row">Backburn</th><td>0.168</td></tr><tr><th scope="row">Repeat the last growth</th><td>0.132</td></tr><tr><th scope="row">Distance to the fire, and nothing else</th><td>0.114</td></tr>
+        <table><thead><tr><th scope="col">Method</th><th scope="col">Pooled average precision</th></tr></thead><tbody>
+          <tr><th scope="row">Distance and size-adjusted growth, no weather</th><td>0.182</td></tr><tr class="own"><th scope="row">Backburn</th><td>0.168</td></tr><tr><th scope="row">Repeat the last growth</th><td>0.132</td></tr><tr><th scope="row">Distance to the fire, and nothing else</th><td>0.114</td></tr>
         </tbody></table>
-        <p class="bb-note">All cells of all fires in one ranking. Higher is better, and 1 is perfect. Backburn ranks better than distance alone (95% interval of the lead: 0.019 to 0.090). We found no measurable difference from distance with last growth. Inside single maps, Backburn leads both by 0.014 on average.</p></div>
+        <p class="bb-note">One ranking of all cells outside the starting maps. Each cell is weighted by the number of map pairs of its fire, so that a fire with many maps does not dominate. Higher is better, and 1 is perfect. Backburn ranks better than distance alone (95% interval of the lead: 0.019 to 0.090). We found no measurable difference from distance with size-adjusted growth. Inside single maps, Backburn leads both by 0.014 on average.</p></div>
     </div>
     <h3 class="bb-sub">What it cannot do</h3>
     <ul class="bb-list">
-      <li>It cannot draw tomorrow's edge. As a yes or no map, a copy of the starting map scored higher than every method here.</li>
+      <li>It cannot draw tomorrow's edge. As a yes or no map, a copy of the starting map had a higher total Dice than every method here, at cutoffs chosen before the test.</li>
       <li>It can miss a jump. In the test, 10% of the added ground inside the test grids was where Backburn said under 1%.</li>
       <li>It forecasts maps. Ground that a later map adds sometimes burned earlier, or is a correction.</li>
       <li>It does not see roads, rivers, fuel breaks, crews, slope or vegetation. It does not know about spot fires, or about a wind change that the forecast missed.</li>
-      <li>It learned from fires that crews map every day. How it does on quiet fires and old maps is not known.</li>
+      <li>It learned from fires with two maps 18 to 30 hours apart. How it does on quiet fires and old maps is not known.</li>
       <li>We used the save times that NIFC records. We cannot prove the minute when each map or weather run became public.</li>
     </ul>
     <p class="bb-src">Perimeters: <a href="https://data-nifc.opendata.arcgis.com/" target="_blank" rel="noopener noreferrer">National Interagency Fire Center</a>. Wind and weather: NOAA HRRR, through <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (<a href="https://open-meteo.com/en/licence" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>), changed into daily wind and dryness numbers. Background map: USGS. For official information about a fire, see <a href="https://inciweb.wildfire.gov/" target="_blank" rel="noopener noreferrer">InciWeb</a>.</p>

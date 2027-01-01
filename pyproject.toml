@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "backburn-nightly"
-version = "0.2.2"
-description = "The chance that the ground around a US wildfire is inside the next mapped perimeter, from the newest perimeter and the wind forecast"
+version = "0.2.3"
+description = "The chance that the ground around a US wildfire is inside a later mapped perimeter, about a day on"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]

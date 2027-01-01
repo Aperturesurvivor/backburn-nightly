@@ -34,7 +34,7 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 U = f"http://127.0.0.1:{server.server_port}/"
 
 
-def wx(u, gap=False, short=False):
+def wx(u, gap=False, short=False, drop=None, twice=None):
     q = parse_qs(urlparse(u).query)
     s = dt.datetime.fromisoformat(q["start_date"][0])
     h = {"time": []}
@@ -45,6 +45,12 @@ def wx(u, gap=False, short=False):
         sun = (t.hour + 0.5 - 115 / 15) % 24
         for k, v in V.items():
             h.setdefault(k, []).append(None if gap and k == "wind_direction_10m" and 10 < sun < 20 else v)
+    first = h["time"].index(dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:00"))
+    for v in h.values():  # one hour missing, or one hour given twice
+        if drop is not None:
+            del v[first + drop]
+        if twice is not None:
+            v[first + twice + 1] = v[first + twice]
     return json.dumps({"hourly": h})
 
 
@@ -64,7 +70,7 @@ def ex(pg):
     p = j["properties"]
     return dict(
         file=d.value.suggested_filename,
-        **{k: v for k, v in p.items() if k in ("fire", "from", "to", "mapped", "least_chance", "growth_acres_per_day", "cells_saved")},
+        **{k: v for k, v in p.items() if k in ("fire", "from", "to", "mapped", "growth", "cells_saved")},
         n=len(j["features"]),
     )
 
@@ -185,14 +191,70 @@ with sync_playwright() as p:
     pg.wait_for_timeout(700)
     ok("time expires, then growth edit", ex(pg) is None, st(pg))
     pg.close()
-    for k in ("gap", "short"):
-        cfg = {k: True}
+    for k, v in (("gap", True), ("short", True), ("drop", 0), ("drop", 8), ("twice", 7)):
+        cfg = {k: v}
         pg = page()
         pg.check("[name=bb-src][value=own]", force=True)
         pg.set_input_files("#bb-file", F("G", box()))
-        pg.wait_for_timeout(1500)
-        ok("weather " + k, ex(pg) is None, st(pg), pg.errs)
+        pg.wait_for_timeout(700)
+        ok(f"weather {k} {v}", ex(pg) is None and "missing hours" in st(pg), st(pg), pg.errs)
         pg.close()
+    cfg = {}
+    pg = page()  # crossed outlines and half-typed fields
+    pg.check("[name=bb-src][value=own]", force=True)
+    for name, y in (("wide crossing", 44.99), ("narrow crossing", 44.984)):
+        pg.set_input_files("#bb-file", F("X", dict(type="Polygon", coordinates=[[[-115.02, 44.98], [-114.98, 45.02], [-114.98, 44.98], [-115.02, y], [-115.02, 44.98]]])))
+        pg.wait_for_timeout(500)
+        ok(name, ex(pg) is None and "crosses itself" in st(pg), st(pg))
+    for field, typed in (("#bb-growth", "1e"), ("#bb-mapped", "12")):
+        pg.set_input_files("#bb-file", F("Typed", box()))
+        ready(pg)
+        pg.focus(field)
+        pg.keyboard.type(typed)
+        pg.wait_for_timeout(200)
+        ok(f"half-typed {field}", ex(pg) is None and "Complete" in st(pg), st(pg))
+        pg.keyboard.press("Tab")
+        pg.wait_for_timeout(300)
+        ok(f"half-typed {field}, after Tab", ex(pg) is None and "Complete" in st(pg), st(pg))
+        if field == "#bb-growth":
+            pg.fill(field, "")
+            ready(pg)
+            ok("emptied again", ex(pg)["growth"] == "not known")
+            pg.fill(field, "111")
+            pg.keyboard.press("Tab")
+            ready(pg)
+            ok("growth in the file", ex(pg)["growth"] == "111 acres per day")
+            pg.fill(field, "")
+            pg.keyboard.press("Tab")
+    pg.set_input_files("#bb-file", F("Next", box()))
+    pg.wait_for_timeout(700)
+    print("  a new file after a half-typed date:", ex(pg) and ex(pg)["fire"], "|", st(pg), "|", pg.evaluate("document.querySelector('#bb-mapped').validity.badInput"))
+    pg.check("[name=bb-src][value=replay]", force=True)
+    ready(pg)
+    ok("replay after a half-typed date", ex(pg)["fire"] != "Typed")
+    pg.close()
+    pg = page()  # maps of the national service with a missing, a future, an old and a good time
+    ms = lambda h: int((dt.datetime.now().timestamp() - h * 3600) * 1000)
+    live = [("Good", ms(3)), ("Future", ms(-6)), ("Notime", None), ("Ancient", ms(24 * 9)), ("Old", ms(50))]
+    body = json.dumps(dict(type="FeatureCollection", features=[dict(type="Feature", geometry=box(), properties=dict(poly_IncidentName=n, poly_GISAcres=900, poly_PolygonDateTime=t, poly_DateCurrent=ms(1), attr_POOState="US-ID", attr_PercentContained=5)) for n, t in live]))
+    pg.route("**/services3.arcgis.com/**", lambda r: r.fulfill(body=body, content_type="application/json", headers={"access-control-allow-origin": "*"}))
+    pg.check("[name=bb-src][value=live]", force=True)
+    ready(pg)
+    names = pg.eval_on_selector_all("#bb-now option", "e=>e.map(x=>x.textContent.split(',')[0])")
+    a = ex(pg)
+    ok("recent maps", names == ["Good", "Old"] and a["fire"] == "Good" and a["from"] == a["mapped"], names, a, st(pg))
+    pg.select_option("#bb-now", "1")
+    ready(pg)
+    ok("old map warning", "never tested" in st(pg) and ex(pg)["from"] > ex(pg)["mapped"], st(pg))
+    pg.close()
+    pg = page()  # a later map with no added cell
+    for i, f in enumerate(json.loads((HERE / "data" / "fires.json").read_text())):
+        if f["name"] == "Bear Trap":
+            pg.select_option("#bb-fire", str(i))
+    ready(pg)
+    pg.click("#bb-reveal")
+    ok("no added cell", "No added grid cell" in pg.inner_text("#bb-after"), pg.inner_text("#bb-after"), pg.inner_text("#bb-when"))
+    pg.close()
     cfg = {}
     pg = page()  # the picture must give the real minute of both maps
     pg.evaluate("()=>{window.T=[];const f=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(t,...a){T.push(t);return f.call(this,t,...a)}}")

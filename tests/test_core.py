@@ -1,3 +1,5 @@
+import datetime as dt
+import io
 import json
 import shutil
 import subprocess
@@ -70,8 +72,11 @@ def test_bad_input():
 
 def test_crossed_outline_is_refused():
     bow = dict(type="Polygon", coordinates=[[[-115.03, 44.98], [-114.97, 45.02], [-114.97, 44.98], [-115.03, 45.02], [-115.03, 44.98]]])
-    with pytest.raises(ValueError, match="crosses itself"):
-        forecast(bow, weather=wind(0))
+    skew = [[[-115.02, 44.98], [-114.98, 45.02], [-114.98, 44.98], [-115.02, y], [-115.02, 44.98]] for y in (44.99, 44.984)]
+    hole = [box(-115.03, 44.98, -114.97, 45.02), box(-114.975, 44.99, -114.96, 45.0)]  # a hole that leaves the outline
+    for bad in (bow["coordinates"], skew[:1], skew[1:], hole):
+        with pytest.raises(ValueError, match="crosses itself"):
+            forecast(dict(type="Polygon", coordinates=bad), weather=wind(0))
 
 
 def test_missing_or_short_weather_is_refused():
@@ -82,6 +87,39 @@ def test_missing_or_short_weather_is_refused():
             forecast(FIRE, weather=w)
     with pytest.raises(ValueError, match="weather"):
         forecast(FIRE, weather=wind(0.0)[:, :5])
+
+
+def answer(change=lambda rows: rows):
+    """An Open-Meteo answer for three days from today, with one row for each hour."""
+    day = dt.datetime.now(dt.timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None) - dt.timedelta(days=1)
+    rows = change([[(day + dt.timedelta(hours=i)).isoformat(timespec="minutes"), 5.0, 270.0, 10.0, 30.0, 15.0, 0.0] for i in range(96)])
+    return json.dumps(dict(hourly=dict(zip(["time", "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "temperature_2m", "relative_humidity_2m", "precipitation"], zip(*rows))))).encode()
+
+
+def test_every_hour_must_be_there_once(monkeypatch):
+    now = dt.datetime.now(dt.timezone.utc)
+    k = 24 + now.hour  # the row of the present hour
+    use = lambda change: monkeypatch.setattr("urllib.request.urlopen", lambda *a, **b: io.BytesIO(answer(change)))
+    use(lambda r: r)
+    forecast(FIRE, 111, now)
+    for change in (lambda r: r[:k] + r[k + 1:], lambda r: r[:k + 8] + r[k + 9:], lambda r: r[:k + 8] + [r[k + 7]] + r[k + 9:], lambda r: r[:k + 9], lambda r: r[k + 3:] + r[:k + 3]):
+        use(change)
+        with pytest.raises(RuntimeError, match="hour is missing"):
+            forecast(FIRE, 111, now)
+    for empty in (b'{"hourly": {"time": []}}', b'{"hourly": {}}'):
+        monkeypatch.setattr("urllib.request.urlopen", lambda *a, **b: io.BytesIO(empty))
+        with pytest.raises(RuntimeError):
+            forecast(FIRE, 111, now)
+
+
+def test_bad_time_or_growth_is_refused_before_any_request(monkeypatch):
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **b: pytest.fail("a request was sent"))
+    now = dt.datetime.now(dt.timezone.utc)
+    for mapped in (now + dt.timedelta(hours=6), now - dt.timedelta(hours=36), now.replace(tzinfo=None)):
+        with pytest.raises(ValueError, match="map time"):
+            forecast(FIRE, 111, mapped)
+    with pytest.raises(ValueError, match="growth"):
+        forecast(FIRE, -1, now)
 
 
 def test_coordinates_must_be_numbers():
@@ -101,6 +139,7 @@ def test_overlapping_polygons_add_up():
 def test_output_is_geojson():
     out = json.loads(json.dumps(to_geojson(*forecast(FIRE, weather=wind(90.0)))))
     assert out["features"] and all(0.01 <= f["properties"]["chance"] <= 0.4 for f in out["features"])
+    assert "evacuation" in out["properties"]["source"] and "CC BY 4.0" in out["properties"]["data"]
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node")

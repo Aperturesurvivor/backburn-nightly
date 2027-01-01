@@ -1,4 +1,4 @@
-// Backburn Nightly 0.2.2: the chance that each cell around tonight's fire perimeter is inside the next mapped perimeter.
+// Backburn Nightly 0.2.3: the chance that each cell around a mapped fire is inside a later mapped perimeter, about a day on.
 // The same method as src/backburn_nightly/core.py. It has no dependencies and runs in a browser or in Node.
 export const SIZE = 128;
 const RAD = Math.PI / 180, R = 6371008.8;
@@ -77,13 +77,30 @@ export function weatherSummary(w) {
 }
 /** A new forecast needs every value of all 24 hours. The same rule as in api.py. */
 export const weatherComplete = w => [w.speed, w.direction, w.gust, w.temp, w.rh, w.rain, w.hour].every(a => a.length === 24 && a.every(Number.isFinite));
-/** An outline that crosses itself has a wrong or zero area. The cells inside it show that. The same rule as check_area() in api.py. */
-export function areaIsClear({ mask, hectares }, cell) {
-  const n = mask.reduce((s, v) => s + v, 0), ratio = hectares / (n * cell * cell / 1e4);
-  return hectares > 0 && !(n >= 30 && !(ratio > 0.7 && ratio < 1.43)) && !(n >= 300 && !(ratio > 0.9 && ratio < 1.11));
+/** True when no outline crosses itself. The area from the outline must agree with the area that is really enclosed, measured along 2,048 lines.
+ *  Real fire maps agree within 0.002%. The same rule as check_outlines() in api.py. */
+export function areaIsClear(polygons, rows = 2048) {
+  let wrong = 0, total = 0;
+  for (const rings of polygons) {
+    const [ox, oy] = rings[0][0], R = rings.map(r => r.map(([x, y]) => [x - ox, y - oy]));
+    let y0 = Infinity, y1 = -Infinity, inside = 0;
+    for (const r of R) for (const [, y] of r) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const h = (y1 - y0) / rows, hits = Array.from({ length: rows }, () => []);
+    if (!(h > 0)) continue; // no area
+    const line = y => Math.min(rows, Math.max(0, Math.ceil((y - y0) / h - 0.5)));
+    for (const r of R) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [ax, ay] = r[j], [bx, by] = r[i];
+      for (let k = line(Math.min(ay, by)); k < line(Math.max(ay, by)); k++) hits[k].push(ax + (y0 + (k + 0.5) * h - ay) / (by - ay) * (bx - ax));
+    }
+    for (const x of hits) { x.sort((a, b) => a - b); for (let k = 0; k + 1 < x.length; k += 2) inside += (x[k + 1] - x[k]) * h; }
+    const outline = R.reduce((a, r, i) => a + (i ? -1 : 1) * ringArea(r), 0);
+    wrong += Math.abs(outline - inside);
+    total += inside;
+  }
+  return total > 0 && wrong <= 0.001 * total;
 }
 
-/** The chance that each cell is inside the next mapped perimeter, about 24 hours after this map. `growth` is the recent growth in hectares a day, or null when it is not known. */
+/** The chance that each cell is inside a later mapped perimeter, about 24 hours after this map. `growth` is the recent growth in hectares a day, or null when it is not known. */
 export function forecast(model, { mask, hectares, cell, growth = null, weather }) {
   const n = SIZE, near = nearest(mask), side = Math.sqrt(hectares * 1e4), known = growth !== null && Number.isFinite(growth) ? 1 : 0;
   const adv = known ? growth * 1e4 / (4 * side) : 0, ls = Math.log(side) - 8.5, la = known ? Math.log(adv + 20) - 4.5 : 0;

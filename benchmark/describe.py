@@ -27,7 +27,7 @@ for p, a, b, w in zip(P, m0, m1, W):
 new, missed, expected, grew = (np.array(x) for x in zip(*rows))
 g = grew.astype(bool)
 print(f"New ground inside the grids: {new.sum():,.0f} ha. Under 1%: {missed.sum() / new.sum():.1%}. Expected in all pairs: {expected.sum():,.0f} ha")
-print(f"Pairs that grew by 3% or more: {g.sum()} of {len(g)}. More than half of the new ground under 1%: {(missed[g] > 0.5 * new[g]).sum()}")
+print(f"Pairs with at least 5 added cells and additions of at least 3%: {g.sum()} of {len(g)}. More than half of the new ground under 1%: {(missed[g] > 0.5 * new[g]).sum()}")
 r = expected[g] / new[g]
 print(f"Expected / real new area in those pairs: median {np.median(r):.2f}, middle half {np.percentile(r, 25):.2f} to {np.percentile(r, 75):.2f}")
 print(f"Next maps with new ground on the border of the grid: {sum(bool(((b > 0) & (a == 0))[[0, -1]].any() or ((b > 0) & (a == 0))[:, [0, -1]].any()) for a, b in zip(m0, m1))}")
